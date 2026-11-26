@@ -1,0 +1,101 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsEmail,
+  IsIn,
+  IsInt,
+  IsObject,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+
+const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
+/** Ciphertext envelopes the browser makes: base64/base64url segments joined by '.' or ':' */
+const ENVELOPE = /^[A-Za-z0-9+/=_.:-]+$/;
+
+export class KdfParamsDto {
+  @ApiProperty({ example: 'argon2id' }) @IsIn(['argon2id']) algorithm!: 'argon2id';
+  @ApiProperty({ example: 65536 }) @IsInt() memoryKiB!: number;
+  @ApiProperty({ example: 3 }) @IsInt() iterations!: number;
+  @ApiProperty({ example: 1 }) @IsInt() parallelism!: number;
+}
+
+export class EmailDto {
+  @ApiProperty({ example: 'ama.owusu@thebridge.com' }) @IsEmail() @MaxLength(254) email!: string;
+}
+
+export class SignupStartDto extends EmailDto {
+  @ApiProperty({ example: 'Ama Owusu' }) @IsString() @Length(1, 100) name!: string;
+}
+
+export class TokenDto {
+  @ApiProperty({ description: 'Token from the emailed link' }) @IsString() @Length(20, 200) token!: string;
+}
+
+/** What the browser sends whenever it sets a master password. */
+export class PasswordSetupDto {
+  @ApiProperty({ description: 'base64, 16+ random bytes for Argon2id' }) @IsString() @Matches(B64) @Length(22, 64) salt!: string;
+  @ApiProperty({ type: KdfParamsDto }) @IsObject() @ValidateNested() @Type(() => KdfParamsDto) kdfParams!: KdfParamsDto;
+  @ApiProperty({ description: 'base64 of the 32-byte proof derived from the master password' }) @IsString() @Matches(B64) @Length(44, 44) authProof!: string;
+  @ApiProperty({ description: 'Vault key encrypted with the password-derived key' }) @IsString() @Matches(ENVELOPE) @Length(16, 2048) wrappedKeyPw!: string;
+}
+
+export class SignupCompleteDto extends PasswordSetupDto {
+  @ApiProperty() @IsString() @Length(20, 200) token!: string;
+  @ApiPropertyOptional({ description: 'Vault key encrypted to the company recovery public key (SR-12)' })
+  @IsOptional() @IsString() @Matches(ENVELOPE) @MaxLength(4096) wrappedKeyCompany?: string;
+}
+
+export class PasswordSignInDto extends EmailDto {
+  @ApiProperty() @IsString() @Matches(B64) @Length(44, 44) authProof!: string;
+}
+
+export class WebAuthnResponseDto {
+  @ApiProperty({ description: 'PublicKeyCredential JSON from @simplewebauthn/browser' }) @IsObject() response!: Record<string, any>;
+}
+
+export class PasskeyRegisterOptionsDto {
+  @ApiProperty({ example: "Ama's iPhone" }) @IsString() @Length(1, 60) deviceName!: string;
+}
+
+export class PasskeyRegisterVerifyDto extends WebAuthnResponseDto {
+  @ApiProperty({ example: "Ama's iPhone" }) @IsString() @Length(1, 60) deviceName!: string;
+  @ApiProperty({ description: 'Vault key encrypted with the key from this passkey (PRF), for Face ID recovery' })
+  @IsString() @Matches(ENVELOPE) @Length(16, 2048) wrappedKeyPasskey!: string;
+}
+
+export class RecoveryCompleteDto extends PasswordSetupDto {
+  @ApiProperty() @IsString() @Length(20, 200) recoveryToken!: string;
+}
+
+export class VaultItemCreateDto {
+  @ApiProperty({ description: 'AES-256-GCM ciphertext made in the browser (site, address, username, password, notes)' })
+  @IsString() @Matches(ENVELOPE) @Length(16, 100_000) encryptedData!: string;
+}
+
+export class VaultItemUpdateDto extends VaultItemCreateDto {
+  @ApiProperty({ description: 'The revision the browser last saw; a mismatch returns 409' }) @IsInt() @Min(0) revision!: number;
+}
+
+export class VaultListQuery {
+  @ApiPropertyOptional({ description: 'Only items changed after this vault revision, including deletions' })
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) since?: number;
+}
+
+export class AdminUsersQuery {
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) q?: string;
+  @ApiPropertyOptional({ enum: ['active', 'disabled', 'locked'] }) @IsOptional() @IsIn(['active', 'disabled', 'locked']) status?: 'active' | 'disabled' | 'locked';
+  @ApiPropertyOptional({ default: 1 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
+  @ApiPropertyOptional({ default: 25 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) pageSize?: number;
+}
+
+export class AdminUserPatchDto {
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() active?: boolean;
+  @ApiPropertyOptional({ enum: ['staff', 'admin'] }) @IsOptional() @IsIn(['staff', 'admin']) role?: 'staff' | 'admin';
+}
