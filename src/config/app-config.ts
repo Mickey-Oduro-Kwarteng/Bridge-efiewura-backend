@@ -1,14 +1,27 @@
+import { availableParallelism } from 'os';
+
 /** Typed view of environment variables. Secrets only ever come from the environment. */
+export type AppEnv = 'development' | 'test' | 'production';
+
 export interface AppConfig {
-  env: string;
+  env: AppEnv;
   port: number;
   databaseUrl: string;
+  /** O2: run migrations at boot. Off by default in production; run `npm run migration:run` as a release step. */
+  runMigrationsOnBoot: boolean;
+  /** S2: Express "trust proxy". false unless TRUST_PROXY is set, so X-Forwarded-For is ignored. */
+  trustProxy: boolean | number | string;
   allowedDomains: string[];
   rpId: string;
   rpName: string;
   origins: string[];
   serverSecret: string;
   cookieSecure: boolean;
+  /** S1: Swagger is served only in development and test. */
+  swagger: boolean;
+  /** S1: the local test inbox (/dev/inbox and in-memory copies of mail). Needs DEV_INBOX=true; never in production. */
+  devInbox: boolean;
+  logLevel: string;
   smtpHost?: string;
   smtpPort: number;
   mailFrom: string;
@@ -17,6 +30,14 @@ export interface AppConfig {
   recoveryPublicKeyPem: string | null;
   // Security rules (SR-06, SR-07, SR-02). Settings table can override in the follow-up.
   lockout: { maxAttempts: number; minutes: number };
+  /** S4: Face ID recovery has its own counter, so wrong passwords never block it. */
+  recoveryLockout: { maxAttempts: number; minutes: number };
+  /** S5: sign-up emails per address. */
+  signupMail: { perMinute: number; perDay: number };
+  /** S7: per-user vault quota. */
+  vaultQuota: { maxItems: number; maxBytes: number };
+  /** SC1: Argon2id checks that may run at once, and how many may wait before the API answers 503. */
+  argon2: { maxConcurrent: number; maxQueue: number };
   idleTimeoutMinutes: number;
   partialSessionMinutes: number;
   fullSessionHours: number;
@@ -32,30 +53,73 @@ function list(v: string | undefined, fallback: string): string[] {
     .filter(Boolean);
 }
 
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
-  const nodeEnv = env.NODE_ENV ?? 'development';
-  const serverSecret = env.SERVER_SECRET ?? '';
-  if (serverSecret.length < 32) {
-    throw new Error('SERVER_SECRET must be set to at least 32 characters');
+function int(v: string | undefined, fallback: number, name: string): number {
+  if (v === undefined || v === '') return fallback;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 0) throw new Error(`${name} must be a whole number`);
+  return n;
+}
+
+function bool(v: string | undefined, fallback: boolean): boolean {
+  if (v === undefined || v === '') return fallback;
+  return ['1', 'true', 'yes'].includes(v.toLowerCase());
+}
+
+/** TRUST_PROXY: unset/false = off; a number = that many proxy hops; anything else is passed to Express as is. */
+function trustProxy(v: string | undefined): boolean | number | string {
+  if (!v || ['0', 'false', 'no'].includes(v.toLowerCase())) return false;
+  if (/^\d+$/.test(v)) return Number(v);
+  if (v.toLowerCase() === 'true') {
+    throw new Error('TRUST_PROXY=true trusts every hop and lets clients fake their IP. Use the number of proxies (e.g. 1) or their addresses.');
   }
+  return v;
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+  // S1: no silent default. A server started without NODE_ENV must not fall back to development behaviour.
+  const nodeEnv = env.NODE_ENV as AppEnv | undefined;
+  if (!nodeEnv || !['development', 'test', 'production'].includes(nodeEnv)) {
+    throw new Error('NODE_ENV must be set to development, test or production');
+  }
+  const prod = nodeEnv === 'production';
+
+  const serverSecret = env.SERVER_SECRET ?? '';
+  if (serverSecret.length < 32) throw new Error('SERVER_SECRET must be set to at least 32 characters');
   if (!env.DATABASE_URL) throw new Error('DATABASE_URL must be set');
+
+  const devInbox = bool(env.DEV_INBOX, false);
+  if (prod && devInbox) throw new Error('DEV_INBOX cannot be enabled in production: it exposes sign-up links');
+
+  const origins = list(env.WEB_ORIGIN, 'http://localhost:5173');
+  if (prod && origins.some((o) => !o.startsWith('https://'))) throw new Error('WEB_ORIGIN must use https in production');
+
   return {
     env: nodeEnv,
-    port: Number(env.PORT ?? 3000),
+    port: int(env.PORT, 3000, 'PORT'),
     databaseUrl: env.DATABASE_URL,
+    runMigrationsOnBoot: bool(env.RUN_MIGRATIONS, !prod),
+    trustProxy: trustProxy(env.TRUST_PROXY),
     allowedDomains: list(env.ALLOWED_EMAIL_DOMAINS, 'thebridge.com'),
     rpId: env.RP_ID ?? 'localhost',
     rpName: env.RP_NAME ?? 'Bridge Gatehouse',
-    origins: list(env.WEB_ORIGIN, 'http://localhost:5173'),
+    origins,
     serverSecret,
-    cookieSecure: nodeEnv === 'production' ? true : env.COOKIE_SECURE === 'true',
+    cookieSecure: prod ? true : bool(env.COOKIE_SECURE, false),
+    swagger: !prod && bool(env.SWAGGER, true),
+    devInbox,
+    logLevel: env.LOG_LEVEL ?? (nodeEnv === 'test' ? 'silent' : 'info'),
     smtpHost: env.SMTP_HOST || undefined,
-    smtpPort: Number(env.SMTP_PORT ?? 1025),
+    smtpPort: int(env.SMTP_PORT, 1025, 'SMTP_PORT'),
     mailFrom: env.MAIL_FROM ?? 'Bridge Gatehouse <no-reply@thebridge.com>',
     itAlertEmail: env.IT_ALERT_EMAIL ?? 'it@thebridge.com',
     inboxDir: env.INBOX_DIR ?? 'var/inbox',
     recoveryPublicKeyPem: env.RECOVERY_PUBLIC_KEY_PEM || null,
     lockout: { maxAttempts: 5, minutes: 15 },
+    recoveryLockout: { maxAttempts: 5, minutes: 15 },
+    signupMail: { perMinute: int(env.SIGNUP_MAIL_PER_MINUTE, 1, 'SIGNUP_MAIL_PER_MINUTE'), perDay: int(env.SIGNUP_MAIL_PER_DAY, 5, 'SIGNUP_MAIL_PER_DAY') },
+    vaultQuota: { maxItems: int(env.VAULT_MAX_ITEMS, 5000, 'VAULT_MAX_ITEMS'), maxBytes: int(env.VAULT_MAX_BYTES, 20_000_000, 'VAULT_MAX_BYTES') },
+    // Leave one core for everything else: Argon2 on every core starves vault reads during a flood.
+    argon2: { maxConcurrent: int(env.ARGON2_MAX_CONCURRENT, Math.max(1, availableParallelism() - 1), 'ARGON2_MAX_CONCURRENT') || 1, maxQueue: int(env.ARGON2_MAX_QUEUE, 16, 'ARGON2_MAX_QUEUE') },
     idleTimeoutMinutes: 10,
     partialSessionMinutes: 5,
     fullSessionHours: 12,

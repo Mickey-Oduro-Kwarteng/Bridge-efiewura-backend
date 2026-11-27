@@ -40,10 +40,16 @@ export class SignupController {
     if (!this.config.allowedDomains.includes(domain)) {
       throw new AppError(HttpStatus.BAD_REQUEST, 'EMAIL_DOMAIN', 'Use your TheBridge work email address.');
     }
+    // S5: cooldown per address, so nobody can flood a colleague's inbox. Same response either way.
+    if (await this.inCooldown(email)) {
+      await this.audit.log('mail.cooldown', { ip: clientIp(req), detail: { email: maskEmail(email) } });
+      return SAME_RESPONSE;
+    }
     const existing = await this.users.findOne({ where: { email } });
     if (existing?.enrolled) {
       // Same response either way (US-01); the owner gets a heads-up instead of a link.
       await this.mail.send({
+        kind: 'signup',
         to: email,
         subject: 'Someone tried to sign up with your email',
         text: 'Someone started a Bridge Gatehouse sign-up with this email, but you already have an account. If this was you, sign in instead. If not, you can ignore this email.',
@@ -59,7 +65,9 @@ export class SignupController {
       expiresAt: minutesFromNow(this.config.emailLinkMinutes),
     });
     const link = `${this.config.origins[0]}/signup/confirm?token=${token}`;
+    // O1: MailService.send never throws; a failed send is logged and the response stays the same.
     await this.mail.send({
+      kind: 'signup',
       to: email,
       subject: 'Confirm your email for Bridge Gatehouse',
       text: `Hi ${dto.name.trim()},\n\nConfirm your email to finish setting up your Bridge Gatehouse vault:\n${link}\n\nThis link works once and expires in ${this.config.emailLinkMinutes} minutes.`,
@@ -108,6 +116,15 @@ export class SignupController {
     const { csrfToken } = await this.sessions.start(user.id, 'enrol', req, res);
     await this.audit.log('signup.completed', { userId: user.id, ip: clientIp(req) });
     return { next: 'register_passkey', csrfToken, user: { id: user.id, email: user.email, name: user.name } };
+  }
+
+  private async inCooldown(email: string): Promise<boolean> {
+    const { perMinute, perDay } = this.config.signupMail;
+    const [minute, day] = await Promise.all([
+      this.mail.countSince(email, 'signup', new Date(Date.now() - 60_000)),
+      this.mail.countSince(email, 'signup', new Date(Date.now() - 24 * 3600_000)),
+    ]);
+    return minute >= perMinute || day >= perDay;
   }
 
   private async findUsable(token: string): Promise<EmailToken> {

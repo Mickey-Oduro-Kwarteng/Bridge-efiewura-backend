@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Inject, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, IsNull, MoreThan, Repository } from 'typeorm';
@@ -6,6 +6,7 @@ import { Auth, RequireSession } from '../common/auth.guard';
 import { VaultItemCreateDto, VaultItemUpdateDto, VaultListQuery } from '../common/dto';
 import { AppError } from '../common/errors';
 import { ResolvedSession } from '../common/sessions.service';
+import { APP_CONFIG, AppConfig } from '../config/app-config';
 import { User, VaultItem } from '../entities';
 
 /**
@@ -19,6 +20,7 @@ export class VaultController {
   constructor(
     @InjectRepository(VaultItem) private readonly items: Repository<VaultItem>,
     private readonly dataSource: DataSource,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   @Get('items')
@@ -46,7 +48,8 @@ export class VaultController {
   @ApiOperation({ summary: 'Add an item (US-10)' })
   async create(@Body() dto: VaultItemCreateDto, @Auth() auth: ResolvedSession) {
     return this.dataSource.transaction(async (tx) => {
-      const revision = await this.bump(tx, auth.user.id);
+      const revision = await this.bump(tx, auth.user.id); // also locks the user row, so the quota check can't race
+      await this.assertQuota(tx, auth.user.id, 1, dto.encryptedData.length);
       const item = await tx.save(tx.create(VaultItem, { userId: auth.user.id, encryptedData: dto.encryptedData, revision }));
       return toDto(item);
     });
@@ -62,8 +65,9 @@ export class VaultController {
           current: toDto(item),
         });
       }
-      item.encryptedData = dto.encryptedData;
       item.revision = await this.bump(tx, auth.user.id);
+      await this.assertQuota(tx, auth.user.id, 0, dto.encryptedData.length - item.encryptedData.length);
+      item.encryptedData = dto.encryptedData;
       return toDto(await tx.save(item));
     });
   }
@@ -91,6 +95,22 @@ export class VaultController {
     // Someone else's item answers exactly like a missing one.
     if (!item) throw new AppError(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'Item not found.');
     return item;
+  }
+
+  /** S7: per-user quota on live items and their total size. Call after bump(), which holds the user row lock. */
+  private async assertQuota(tx: EntityManager, userId: string, addItems: number, addBytes: number) {
+    const [row] = await tx.query(
+      `SELECT count(*)::int AS items, coalesce(sum(length(encrypted_data)), 0)::bigint AS bytes
+         FROM vault_item WHERE user_id = $1 AND deleted_at IS NULL`,
+      [userId],
+    );
+    const { maxItems, maxBytes } = this.config.vaultQuota;
+    if (row.items + addItems > maxItems || Number(row.bytes) + addBytes > maxBytes) {
+      throw new AppError(HttpStatus.PAYLOAD_TOO_LARGE, 'VAULT_FULL', `Your vault is full (limit ${maxItems} items). Delete some items first.`, {
+        maxItems,
+        maxBytes,
+      });
+    }
   }
 
   /** Atomically moves the user's vault revision on by one and returns it. */

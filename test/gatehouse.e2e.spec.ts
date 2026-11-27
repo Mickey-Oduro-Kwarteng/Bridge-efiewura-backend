@@ -93,6 +93,7 @@ beforeAll(async () => {
     ALLOWED_EMAIL_DOMAINS: 'thebridge.com',
     WEB_ORIGIN: ORIGIN,
     RP_ID: 'localhost',
+    VAULT_MAX_ITEMS: '25',
   });
   app = await createApp(config);
   await app.init();
@@ -477,5 +478,134 @@ describe('Admin (M8, demo 7 and 8)', () => {
     for (const value of Object.values(secret) as string[]) expect(everything).not.toContain(value);
     for (const key of ['encryptedData', 'encrypted_data', 'wrappedKey', 'authHash', 'auth_hash', 'salt']) expect(everything).not.toContain(key);
     expect(everything).not.toContain('admin-must-not-see');
+  });
+});
+
+describe('Review fixes', () => {
+  it('S1: has no dev inbox unless DEV_INBOX=true', async () => {
+    await request(app.getHttpServer()).get(api('/dev/inbox')).expect(404);
+  });
+
+  it('S2: ignores a faked X-Forwarded-For (audit keeps the real address)', async () => {
+    const s = await signUp('Proxy');
+    await request(app.getHttpServer()).post(api('/auth/password')).set('X-Forwarded-For', '6.6.6.6').send({ email: s.email, authProof: randomBytes(32).toString('base64') }).expect(401);
+    const rows: { ip: string }[] = await db.query(
+      `SELECT a.ip FROM audit_log a JOIN "user" u ON u.id = a.user_id WHERE u.email = $1 AND a.event = 'signin.password_failed'`,
+      [s.email],
+    );
+    expect(rows[0].ip).not.toBe('6.6.6.6');
+  });
+
+  it('S3: 20 parallel guesses: only 5 are checked, the rest are refused unchecked', async () => {
+    const s = await signUp('Race');
+    const wrong = randomBytes(32).toString('base64');
+    const res = await Promise.all(Array.from({ length: 20 }, () => request(app.getHttpServer()).post(api('/auth/password')).send({ email: s.email, authProof: wrong })));
+    expect(res.filter((r) => r.status === 401)).toHaveLength(4);
+    // the 5th check fails and locks (423); the other 15 are refused unchecked (423 locked or 429 in flight)
+    expect(res.filter((r) => r.status === 423 || r.status === 429)).toHaveLength(16);
+    const [{ n }] = await db.query(
+      `SELECT count(*)::int AS n FROM audit_log a JOIN "user" u ON u.id = a.user_id WHERE u.email = $1 AND a.event = 'signin.password_failed'`,
+      [s.email],
+    );
+    expect(n).toBe(5);
+  });
+
+  it('S3: many correct sign-ins at once never lock the account', async () => {
+    const s = await signUp('Burst');
+    const pre = await request(app.getHttpServer()).post(api('/auth/prelogin')).send({ email: s.email });
+    const pw = await passwordMaterial(s.password, pre.body.salt);
+    const res = await Promise.all(Array.from({ length: 20 }, () => request(app.getHttpServer()).post(api('/auth/password')).send({ email: s.email, authProof: pw.authProof })));
+    expect(res.every((r) => r.status === 200 || r.status === 429)).toBe(true);
+    const [row] = await db.query(`SELECT failed_attempts, locked_until FROM "user" WHERE email = $1`, [s.email]);
+    expect(row).toEqual({ failed_attempts: 0, locked_until: null });
+    await signIn(s);
+  });
+
+  it('S3: a correct password does not use up an attempt', async () => {
+    const s = await signUp('Steady');
+    for (let i = 0; i < 6; i++) await signIn(s);
+    const [row] = await db.query(`SELECT failed_attempts, locked_until FROM "user" WHERE email = $1`, [s.email]);
+    expect(row).toEqual({ failed_attempts: 0, locked_until: null });
+  });
+
+  it('S4: Face ID recovery still works while the password is locked', async () => {
+    const s = await signUp('Locked');
+    const wrong = randomBytes(32).toString('base64');
+    for (let i = 0; i < 5; i++) await request(app.getHttpServer()).post(api('/auth/password')).send({ email: s.email, authProof: wrong });
+    const opts = await request(app.getHttpServer()).post(api('/recovery/passkey/options')).expect(200);
+    await request(app.getHttpServer()).post(api('/recovery/passkey/verify')).send({ response: s.device.assert(opts.body) }).expect(200);
+  });
+
+  it('S4: failed Face ID recoveries lock recovery only, not sign-in', async () => {
+    const s = await signUp('Recov');
+    let last = 0;
+    for (let i = 0; i < 5; i++) {
+      const o = await request(app.getHttpServer()).post(api('/recovery/passkey/options'));
+      last = (await request(app.getHttpServer()).post(api('/recovery/passkey/verify')).send({ response: s.device.assert(o.body, { tamper: true }) })).status;
+    }
+    expect(last).toBe(423);
+    const o = await request(app.getHttpServer()).post(api('/recovery/passkey/options'));
+    await request(app.getHttpServer()).post(api('/recovery/passkey/verify')).send({ response: s.device.assert(o.body) }).expect(423);
+    // sign-in is unaffected: signIn() expects 200 at every step
+    await signIn(s);
+  });
+
+  it('S5: sends at most one sign-up email a minute to the same address', async () => {
+    const email = uniqueEmail('bomb');
+    for (let i = 0; i < 5; i++) await request(app.getHttpServer()).post(api('/signup/start')).send({ email, name: 'B' }).expect(202);
+    expect(mail.sent.filter((m) => m.to === email)).toHaveLength(1);
+  });
+
+  it('S7: enforces the vault quota and frees space on delete', async () => {
+    const s = await signUp('Quota');
+    const ids: string[] = [];
+    for (let i = 0; i < 25; i++) {
+      const r = await s.agent.post(api('/vault/items')).set('x-csrf-token', s.csrf).send({ encryptedData: seal(s.vaultKey, `item ${i}`) }).expect(201);
+      ids.push(r.body.id);
+    }
+    const full = await s.agent.post(api('/vault/items')).set('x-csrf-token', s.csrf).send({ encryptedData: seal(s.vaultKey, 'one too many') }).expect(413);
+    expect(full.body.code).toBe('VAULT_FULL');
+    await s.agent.delete(api(`/vault/items/${ids[0]}`)).set('x-csrf-token', s.csrf).expect(200);
+    await s.agent.post(api('/vault/items')).set('x-csrf-token', s.csrf).send({ encryptedData: seal(s.vaultKey, 'fits now') }).expect(201);
+  });
+
+  it('S8: refuses non-JSON bodies with 415', async () => {
+    const res = await request(app.getHttpServer()).post(api('/auth/password')).type('form').send('email=a@thebridge.com&authProof=x').expect(415);
+    expect(res.body.code).toBe('UNSUPPORTED_MEDIA_TYPE');
+  });
+
+  it('O1: a mail outage never fails a change that was saved', async () => {
+    const s = await signUp('Outage');
+    const transport = (mail as unknown as { transport: { sendMail: unknown } }).transport;
+    const original = transport.sendMail;
+    transport.sendMail = async () => {
+      throw new Error('SMTP down');
+    };
+    try {
+      await request(app.getHttpServer()).post(api('/signup/start')).send({ email: uniqueEmail('during'), name: 'D' }).expect(202);
+      const opts = await request(app.getHttpServer()).post(api('/recovery/passkey/options'));
+      const v = await request(app.getHttpServer()).post(api('/recovery/passkey/verify')).send({ response: s.device.assert(opts.body) }).expect(200);
+      const pw = await passwordMaterial('a new password during outage');
+      await request(app.getHttpServer())
+        .post(api('/recovery/complete'))
+        .send({ recoveryToken: v.body.recoveryToken, salt: pw.salt, kdfParams: pw.kdfParams, authProof: pw.authProof, wrappedKeyPw: seal(pw.wrapKey, open(s.devicePrf, v.body.wrappedKeyPasskey)) })
+        .expect(200);
+    } finally {
+      transport.sendMail = original;
+    }
+  });
+
+  it('O3: tags every response with a request ID, and echoes a valid one back', async () => {
+    const a = await request(app.getHttpServer()).get(api('/health/live')).expect(200);
+    expect(a.headers['x-request-id']).toMatch(/^[\w-]{8,64}$/);
+    const b = await request(app.getHttpServer()).get(api('/health/live')).set('x-request-id', 'trace-1234abcd').expect(200);
+    expect(b.headers['x-request-id']).toBe('trace-1234abcd');
+  });
+
+  it('O4: separates liveness from readiness', async () => {
+    const live = await request(app.getHttpServer()).get(api('/health/live')).expect(200);
+    expect(live.body.status).toBe('ok');
+    const ready = await request(app.getHttpServer()).get(api('/health/ready')).expect(200);
+    expect(ready.body.info.db.status).toBe('up');
   });
 });

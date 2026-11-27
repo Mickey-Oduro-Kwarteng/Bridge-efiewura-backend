@@ -1,19 +1,44 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { HttpStatus, INestApplication, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
+import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
+import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 import { SESSION_COOKIE } from './common/sessions.service';
 import { AppConfig } from './config/app-config';
 
+/** S8: the API speaks JSON only. Anything else with a body is refused before it reaches a route. */
+function jsonOnly(req: Request, res: Response, next: NextFunction) {
+  const hasBody = Number(req.headers['content-length'] ?? 0) > 0 || req.headers['transfer-encoding'] !== undefined;
+  if (hasBody && !req.is('application/json')) {
+    res.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).json({
+      statusCode: HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+      code: 'UNSUPPORTED_MEDIA_TYPE',
+      message: 'Send requests as application/json.',
+    });
+    return;
+  }
+  next();
+}
+
 export async function createApp(config: AppConfig): Promise<INestApplication> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(config), {
-    logger: config.env === 'test' ? ['error'] : ['log', 'warn', 'error'],
+    bufferLogs: true,
+    bodyParser: false,
   });
-  app.set('trust proxy', 1);
+  app.useLogger(app.get(Logger));
+
+  // S2: only trust X-Forwarded-For when TRUST_PROXY says how many proxies sit in front.
+  app.set('trust proxy', config.trustProxy);
+  app.disable('x-powered-by');
   app.setGlobalPrefix('api/v1');
+
+  app.use(jsonOnly);
+  // The largest valid body is a vault item of 100,000 characters plus its JSON wrapper.
+  app.useBodyParser('json', { limit: '128kb' });
   app.use(cookieParser());
 
   // Strict headers for the API. Swagger UI (dev only) needs its own scripts, so it is exempt.
@@ -22,15 +47,18 @@ export async function createApp(config: AppConfig): Promise<INestApplication> {
     hsts: config.env === 'production',
   });
   const docs = helmet({ hsts: false });
-  app.use((req: { path: string }, res: unknown, next: () => void) =>
-    (req.path.startsWith('/api/docs') ? docs : strict)(req as never, res as never, next),
-  );
+  app.use((req: Request, res: Response, next: NextFunction) => (req.path.startsWith('/api/docs') ? docs : strict)(req, res, next));
 
-  app.enableCors({ origin: config.origins, credentials: true, allowedHeaders: ['content-type', 'x-csrf-token'] });
+  app.enableCors({
+    origin: config.origins,
+    credentials: true,
+    allowedHeaders: ['content-type', 'x-csrf-token', 'x-request-id'],
+    exposedHeaders: ['x-request-id'],
+  });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   app.enableShutdownHooks();
 
-  if (config.env !== 'production') {
+  if (config.swagger) {
     const doc = new DocumentBuilder()
       .setTitle('Bridge Gatehouse API')
       .setDescription('Private, browser-encrypted password vault for TheBridge staff. All routes are under /api/v1.')

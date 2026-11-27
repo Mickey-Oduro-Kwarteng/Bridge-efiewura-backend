@@ -63,12 +63,15 @@ export class RecoveryController {
     if (!challenge || !passkey || !passkey.user.active || !passkey.user.enrolled) throw FAILED();
 
     const user = passkey.user;
-    this.lockout.assertNotLocked(user, user.email);
+    // S4: recovery has its own counter. Wrong passwords for this email never block Face ID recovery.
+    const ticket = await this.lockout.reserve('recovery', user.id, user.email);
     const valid = await this.webauthn.verifyAuthentication(dto.response as never, passkey, challenge.challenge);
     if (!valid.ok) {
-      const lockedUntil = await this.lockout.recordFailure(user, user.email, ip);
+      await this.audit.log('recovery.passkey_failed', { userId: user.id, ip });
+      const lockedUntil = await this.lockout.failed(ticket, user.id, user.email, ip);
       throw lockedUntil ? accountLocked(lockedUntil) : FAILED();
     }
+    await this.lockout.reset('recovery', user.id);
 
     await this.passkeys.update({ id: passkey.id }, { signCount: String(valid.newCounter), lastUsedAt: new Date() });
     const token = randomToken();
@@ -114,6 +117,8 @@ export class RecoveryController {
         wrappedKeyPw: dto.wrappedKeyPw,
         failedAttempts: 0,
         lockedUntil: null,
+        recoveryFailedAttempts: 0,
+        recoveryLockedUntil: null,
       });
       return tx.findOneByOrFail(User, { id: request.userId });
     });
@@ -122,12 +127,15 @@ export class RecoveryController {
     await this.audit.log('recovery.completed', { userId: user.id, ip, detail: { type: 'passkey', sessionsEnded: ended } });
     // SR-13 (build: to the local test inbox): tell the staff member and IT.
     const when = new Date().toUTCString();
+    // O1: the reset is already saved. MailService.send never throws, so a mail outage can't turn it into an error.
     await this.mail.send({
+      kind: 'security_alert',
       to: user.email,
       subject: 'Your Bridge Gatehouse password was reset',
       text: `Your master password was reset with Face ID on ${when} from IP ${ip ?? 'unknown'}.\nAll your other sessions were signed out.\n\nIf this wasn't you, contact IT straight away.`,
     });
     await this.mail.send({
+      kind: 'it_alert',
       to: this.config.itAlertEmail,
       subject: 'Gatehouse recovery completed',
       text: `A Face ID password recovery was completed for ${user.email} on ${when} from IP ${ip ?? 'unknown'}.`,

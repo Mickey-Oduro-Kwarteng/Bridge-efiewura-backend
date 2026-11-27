@@ -3,6 +3,7 @@ import * as argon2 from 'argon2';
 import { APP_CONFIG, AppConfig } from '../config/app-config';
 import { KdfParams } from '../entities';
 import { AppError } from './errors';
+import { Limiter, LimiterFullError } from './limiter';
 import { hmac } from './util';
 
 /**
@@ -14,21 +15,46 @@ import { hmac } from './util';
 export class PasswordService {
   // A real hash of a random proof, so a sign-in for an unknown email costs the same time.
   private dummyHash: Promise<string>;
+  /** SC1: Argon2id is CPU- and memory-heavy, so only a few run at once; a flood gets 503 instead of slowing everyone. */
+  private readonly limiter: Limiter;
 
   constructor(@Inject(APP_CONFIG) private readonly config: AppConfig) {
-    this.dummyHash = this.hashProof(Buffer.alloc(32, 7).toString('base64'));
+    this.limiter = new Limiter(config.argon2.maxConcurrent, config.argon2.maxQueue);
+    this.dummyHash = argon2.hash(Buffer.alloc(32, 7), PasswordService.PARAMS);
   }
+
+  private static readonly PARAMS = { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 } as const;
 
   hashProof(proofB64: string): Promise<string> {
-    return argon2.hash(this.decodeProof(proofB64), { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
+    const proof = this.decodeProof(proofB64);
+    return this.limited(() => argon2.hash(proof, PasswordService.PARAMS));
   }
 
+  /** Checks the proof against the hash. With no hash (unknown email) a dummy hash is checked, so timing matches. */
   async verifyProof(hash: string | null, proofB64: string): Promise<boolean> {
     const proof = this.decodeProof(proofB64);
+    const dummy = await this.dummyHash;
+    return this.limited(async () => {
+      try {
+        return (await argon2.verify(hash ?? dummy, proof)) && hash !== null;
+      } catch {
+        return false;
+      }
+    });
+  }
+
+  /** Throws BUSY (503) before any work when the queue is full. Call before reserving a lockout attempt. */
+  assertCapacity() {
+    const { running, waiting } = this.limiter.stats;
+    if (running >= this.config.argon2.maxConcurrent && waiting >= this.config.argon2.maxQueue) throw busy();
+  }
+
+  private async limited<T>(task: () => Promise<T>): Promise<T> {
     try {
-      return await argon2.verify(hash ?? (await this.dummyHash), proof) && hash !== null;
-    } catch {
-      return false;
+      return await this.limiter.run(task);
+    } catch (err) {
+      if (err instanceof LimiterFullError) throw busy();
+      throw err;
     }
   }
 
@@ -54,4 +80,8 @@ export class PasswordService {
     if (buf.length !== 32) throw new AppError(HttpStatus.BAD_REQUEST, 'BAD_PROOF', 'Password proof must be 32 bytes, base64.');
     return buf;
   }
+}
+
+function busy() {
+  return new AppError(HttpStatus.SERVICE_UNAVAILABLE, 'BUSY', 'Sign-in is busy. Try again in a few seconds.', { retryAfterSeconds: 2 });
 }

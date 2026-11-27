@@ -23,6 +23,7 @@ export type EmailTokenPurpose = 'signup' | 'device_recovery' | 'full_recovery';
 export type ChallengePurpose = 'register' | 'signin' | 'recovery' | 'step_up';
 export type RecoveryType = 'passkey' | 'device' | 'full';
 export type RecoveryStatus = 'started' | 'completed' | 'expired';
+export type MailKind = 'signup' | 'security_alert' | 'it_alert';
 
 export interface KdfParams {
   algorithm: 'argon2id';
@@ -48,6 +49,9 @@ export class User {
   @Column({ default: false }) enrolled!: boolean;
   @Column({ name: 'failed_attempts', default: 0 }) failedAttempts!: number;
   @Column({ name: 'locked_until', type: 'timestamptz', nullable: true }) lockedUntil!: Date | null;
+  /** S4: Face ID recovery has its own counter, so wrong passwords never block it. */
+  @Column({ name: 'recovery_failed_attempts', default: 0 }) recoveryFailedAttempts!: number;
+  @Column({ name: 'recovery_locked_until', type: 'timestamptz', nullable: true }) recoveryLockedUntil!: Date | null;
   /** grows on every vault change; items carry the revision they were last changed at */
   @Column({ name: 'vault_revision', default: 0 }) vaultRevision!: number;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
@@ -88,7 +92,7 @@ export class Session {
   @Column({ name: 'user_agent', type: 'varchar', nullable: true }) userAgent!: string | null;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
   @Column({ name: 'last_seen_at', type: 'timestamptz' }) lastSeenAt!: Date;
-  @Column({ name: 'expires_at', type: 'timestamptz' }) expiresAt!: Date;
+  @Index() @Column({ name: 'expires_at', type: 'timestamptz' }) expiresAt!: Date;
 }
 
 @Entity('vault_item')
@@ -157,6 +161,16 @@ export class AuditLog {
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
 }
 
+/** Every outgoing mail, by hashed recipient: drives the sign-up email cooldown (S5). */
+@Entity('mail_send')
+@Index(['recipientHash', 'kind', 'createdAt'])
+export class MailSend {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ name: 'recipient_hash' }) recipientHash!: string;
+  @Column({ type: 'varchar' }) kind!: MailKind;
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
+}
+
 @Entity('setting')
 export class Setting {
   @PrimaryColumn() key!: string;
@@ -165,4 +179,4 @@ export class Setting {
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
 }
 
-export const ENTITIES = [User, Passkey, Session, VaultItem, EmailToken, Challenge, RecoveryRequest, AuditLog, Setting];
+export const ENTITIES = [User, Passkey, Session, VaultItem, EmailToken, Challenge, RecoveryRequest, AuditLog, MailSend, Setting];

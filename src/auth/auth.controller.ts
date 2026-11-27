@@ -51,19 +51,29 @@ export class AuthController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'Sign-in step 1 (US-05): password proof; returns a partial session' })
   async password(@Body() dto: PasswordSignInDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    // SC1: refuse cheaply when the Argon2 queue is full: before any database work or lockout attempt.
+    this.passwords.assertCapacity();
     const email = normaliseEmail(dto.email);
     const ip = clientIp(req);
     const found = await this.users.findOne({ where: { email } });
     // Unfinished sign-ups and disabled accounts look exactly like unknown emails.
     const user = found?.enrolled && found.active ? found : null;
-    this.lockout.assertNotLocked(user, email);
-
-    const ok = await this.passwords.verifyProof(user?.authHash ?? null, dto.authProof);
+    // S3: reserve the attempt BEFORE checking, so parallel guesses can't outrun the counter.
+    const ticket = await this.lockout.reserve('signin', user?.id ?? null, email);
+    let ok: boolean;
+    try {
+      ok = await this.passwords.verifyProof(user?.authHash ?? null, dto.authProof);
+    } catch (err) {
+      if (user) await this.lockout.release(ticket, user.id); // BUSY: the guess was never checked
+      throw err;
+    }
     if (!ok || !user) {
-      const lockedUntil = await this.lockout.recordFailure(user, email, ip);
+      const lockedUntil = await this.lockout.failed(ticket, user?.id ?? null, email, ip);
       if (user) await this.audit.log('signin.password_failed', { userId: user.id, ip });
       throw lockedUntil ? accountLocked(lockedUntil) : invalidCredentials();
     }
+    // Only failures count toward the lockout (SR-06); a right password gives its attempt back.
+    await this.lockout.release(ticket, user.id);
 
     const { csrfToken } = await this.sessions.start(user.id, 'partial', req, res);
     await this.audit.log('signin.password_ok', { userId: user.id, ip });
@@ -86,7 +96,7 @@ export class AuthController {
   async passkey(@Body() dto: WebAuthnResponseDto, @Auth() auth: ResolvedSession, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const ip = clientIp(req);
     const user = auth.user;
-    this.lockout.assertNotLocked(user, user.email);
+    const ticket = await this.lockout.reserve('signin', user.id, user.email);
 
     const response = dto.response as never as { id?: string; response?: { clientDataJSON?: string } };
     const challenge = await this.webauthn.consumeFor(dto.response as never, 'signin');
@@ -100,7 +110,7 @@ export class AuthController {
 
     if (!valid.ok || !passkey) {
       await this.audit.log('signin.passkey_failed', { userId: user.id, ip });
-      const lockedUntil = await this.lockout.recordFailure(user, user.email, ip);
+      const lockedUntil = await this.lockout.failed(ticket, user.id, user.email, ip);
       if (lockedUntil) {
         await this.sessions.end(auth.session.id);
         this.sessions.clearCookie(res);
@@ -110,7 +120,7 @@ export class AuthController {
     }
 
     await this.passkeys.update({ id: passkey.id }, { signCount: String(valid.newCounter), lastUsedAt: new Date() });
-    await this.lockout.reset(user.id);
+    await this.lockout.reset('signin', user.id);
     await this.users.update({ id: user.id }, { lastLoginAt: new Date() });
     const { csrfToken } = await this.sessions.replace(auth.session, 'full', req, res);
     await this.audit.log('signin.completed', { userId: user.id, ip, detail: { device: passkey.deviceName } });

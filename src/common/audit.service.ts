@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AuditLog } from '../entities';
@@ -14,6 +14,9 @@ export type AuditEvent =
   | 'signin.completed'
   | 'signin.new_device'
   | 'account.locked'
+  | 'recovery.locked'
+  | 'recovery.passkey_failed'
+  | 'mail.cooldown'
   | 'signout'
   | 'signout.everywhere'
   | 'recovery.passkey_verified'
@@ -26,9 +29,12 @@ export type AuditEvent =
 
 @Injectable()
 export class AuditService {
+  private readonly logger = new Logger('Audit');
   constructor(@InjectRepository(AuditLog) private readonly repo: Repository<AuditLog>) {}
 
   async log(event: AuditEvent, opts: { userId?: string | null; actorId?: string | null; ip?: string | null; detail?: Record<string, unknown> }) {
+    // O3: security events also go to the app log, so they reach log search and alerting. IDs only, no emails.
+    this.logger.log({ msg: 'audit', event, userId: opts.userId ?? null, actorId: opts.actorId ?? null, ip: opts.ip ?? null });
     await this.repo.insert({
       event,
       userId: opts.userId ?? null,
