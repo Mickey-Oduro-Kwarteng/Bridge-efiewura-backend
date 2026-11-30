@@ -1,0 +1,5438 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/health/live": {
+      "get": {
+        "operationId": "SystemController_live",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Liveness: the process is up. Does not touch the database.",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/v1/health/ready": {
+      "get": {
+        "operationId": "SystemController_ready[0]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The Health Check is successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "info": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "error": {
+                      "type": "object",
+                      "example": {},
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "details": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The Health Check is not successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "error"
+                    },
+                    "info": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "error": {
+                      "type": "object",
+                      "example": {
+                        "redis": {
+                          "status": "down",
+                          "message": "Could not connect"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "details": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        },
+                        "redis": {
+                          "status": "down",
+                          "message": "Could not connect"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Readiness: 200 when the database answers, 503 with db: down when it does not",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "operationId": "SystemController_ready[1]",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The Health Check is successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "ok"
+                    },
+                    "info": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "error": {
+                      "type": "object",
+                      "example": {},
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "details": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The Health Check is not successful",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "error"
+                    },
+                    "info": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "error": {
+                      "type": "object",
+                      "example": {
+                        "redis": {
+                          "status": "down",
+                          "message": "Could not connect"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      },
+                      "nullable": true
+                    },
+                    "details": {
+                      "type": "object",
+                      "example": {
+                        "database": {
+                          "status": "up"
+                        },
+                        "redis": {
+                          "status": "down",
+                          "message": "Could not connect"
+                        }
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": [
+                          "status"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          }
+                        },
+                        "additionalProperties": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Readiness: 200 when the database answers, 503 with db: down when it does not",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/v1/config": {
+      "get": {
+        "operationId": "SystemController_publicConfig",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicConfigDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Public settings the browser needs: email domains, Argon2id defaults, recovery public key",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/v1/dev/inbox": {
+      "get": {
+        "operationId": "SystemController_inbox",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DevMailDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "DEV ONLY (DEV_INBOX=true): last emails sent",
+        "tags": [
+          "System"
+        ]
+      }
+    },
+    "/api/v1/signup/start": {
+      "post": {
+        "operationId": "SignupController_start",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupStartDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`EMAIL_DOMAIN`: Not an allowed work email domain",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "US-01: start sign-up and email a confirm link (TheBridge emails only)",
+        "tags": [
+          "Sign-up"
+        ]
+      }
+    },
+    "/api/v1/signup/verify": {
+      "post": {
+        "operationId": "SignupController_verify",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignupVerifyDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`LINK_INVALID`: Emailed link is wrong or already used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`LINK_EXPIRED`: Emailed link has expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "US-02: check a confirm link before the password step",
+        "tags": [
+          "Sign-up"
+        ]
+      }
+    },
+    "/api/v1/signup/complete": {
+      "post": {
+        "operationId": "SignupController_complete",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupCompleteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextStepDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`LINK_INVALID`: Emailed link is wrong or already used<br>`KDF_PARAMS`: Argon2id settings below the agreed minimum<br>`BAD_PROOF`: Password proof is not 32 bytes<br>`COMPANY_COPY_REQUIRED`: wrappedKeyCompany is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`ACCOUNT_EXISTS`: Account already set up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`LINK_EXPIRED`: Emailed link has expired<br>`LINK_USED`: Emailed link was already used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`BUSY`: Sign-in is overloaded; `retryAfterSeconds`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "US-03: create the account; returns an enrolment session for Face ID set-up",
+        "tags": [
+          "Sign-up"
+        ]
+      }
+    },
+    "/api/v1/passkeys": {
+      "get": {
+        "operationId": "PasskeysController_list",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PasskeyDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "US-18: my devices",
+        "tags": [
+          "Passkeys"
+        ]
+      }
+    },
+    "/api/v1/passkeys/register/options": {
+      "post": {
+        "operationId": "PasskeysController_options",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyRegisterOptionsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebAuthnOptionsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry\n\n`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "Start Face ID registration (full sessions need a Face ID check in the last 5 minutes)",
+        "tags": [
+          "Passkeys"
+        ]
+      }
+    },
+    "/api/v1/passkeys/register/verify": {
+      "post": {
+        "operationId": "PasskeysController_verify",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyRegisterVerifyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyRegisteredDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`PASSKEY_FAILED`: Face ID check failed\n\n`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry\n\n`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`PASSKEY_EXISTS`: Passkey already registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "Save the passkey and its vault key backup; finishes sign-up or adds a device",
+        "tags": [
+          "Passkeys"
+        ]
+      }
+    },
+    "/api/v1/passkeys/{id}": {
+      "patch": {
+        "operationId": "PasskeysController_rename",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyRenameDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: Not found (or not yours)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "US-18: rename a device",
+        "tags": [
+          "Passkeys"
+        ]
+      },
+      "delete": {
+        "operationId": "PasskeysController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemovedDeviceDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry\n\n`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: Not found (or not yours)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`LAST_DEVICE`: Cannot remove the only device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "US-19: remove a device. Needs Face ID in the last 5 minutes; the last device cannot be removed",
+        "tags": [
+          "Passkeys"
+        ]
+      }
+    },
+    "/api/v1/auth/prelogin": {
+      "post": {
+        "operationId": "AuthController_prelogin",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreloginDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get the salt and Argon2id settings to derive the password proof",
+        "tags": [
+          "Sign-in and sessions"
+        ]
+      }
+    },
+    "/api/v1/auth/password": {
+      "post": {
+        "operationId": "AuthController_password",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordSignInDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextStepDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`BAD_PROOF`: Password proof is not 32 bytes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`INVALID_CREDENTIALS`: Wrong password (never says whether the email exists)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "`ACCOUNT_LOCKED`: Locked after too many failures; `retryAfter` says until when",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`TOO_MANY_ATTEMPTS`: Too many checks already in flight; try again in a moment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`BUSY`: Sign-in is overloaded; `retryAfterSeconds`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Sign-in step 1 (US-05): password proof; returns a partial session",
+        "tags": [
+          "Sign-in and sessions"
+        ]
+      }
+    },
+    "/api/v1/auth/passkey/options": {
+      "post": {
+        "operationId": "AuthController_passkeyOptions",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebAuthnOptionsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "Sign-in step 2, part 1: passkey challenge (QR / phone allowed)",
+        "tags": [
+          "Sign-in and sessions"
+        ]
+      }
+    },
+    "/api/v1/auth/passkey": {
+      "post": {
+        "operationId": "AuthController_passkey",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebAuthnResponseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`PASSKEY_FAILED`: Face ID check failed\n\n`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "`ACCOUNT_LOCKED`: Locked after too many failures; `retryAfter` says until when",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`TOO_MANY_ATTEMPTS`: Too many checks already in flight; try again in a moment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "Sign-in step 2 (US-06): verify Face ID; returns a full session and the wrapped vault key",
+        "tags": [
+          "Sign-in and sessions"
+        ]
+      }
+    },
+    "/api/v1/auth/session": {
+      "get": {
+        "operationId": "AuthController_session",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionInfoDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "Current session (stage, CSRF token, user)",
+        "tags": [
+          "Sign-in and sessions"
+        ]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "operationId": "AuthController_logout",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Signed out; the cookie is cleared"
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "Sign out here (US-08)",
+        "tags": [
+          "Sign-in and sessions"
+        ]
+      }
+    },
+    "/api/v1/auth/logout-all": {
+      "post": {
+        "operationId": "AuthController_logoutAll",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndedDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "Sign out everywhere (US-08)",
+        "tags": [
+          "Sign-in and sessions"
+        ]
+      }
+    },
+    "/api/v1/vault/items": {
+      "get": {
+        "operationId": "VaultController_list",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "since",
+            "required": false,
+            "in": "query",
+            "description": "Only items changed after this vault revision, including deletions",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "List my items, or the changes since a revision (including deletions)",
+        "tags": [
+          "Vault"
+        ]
+      },
+      "post": {
+        "operationId": "VaultController_create",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VaultItemCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultItemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`VAULT_FULL`: Vault quota reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "Add an item (US-10)",
+        "tags": [
+          "Vault"
+        ]
+      }
+    },
+    "/api/v1/vault/items/{id}": {
+      "get": {
+        "operationId": "VaultController_get",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultItemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: Not found (or not yours)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "One item",
+        "tags": [
+          "Vault"
+        ]
+      },
+      "put": {
+        "operationId": "VaultController_update",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VaultItemUpdateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultItemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: Not found (or not yours)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`VAULT_CONFLICT`: Changed on another device first; `current` holds the latest version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`VAULT_FULL`: Vault quota reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "Update an item (US-12); 409 if it changed elsewhere first",
+        "tags": [
+          "Vault"
+        ]
+      },
+      "delete": {
+        "operationId": "VaultController_remove",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrashedDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: Not found (or not yours)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "US-13: move an item to the trash. It can be restored for 30 days",
+        "tags": [
+          "Vault"
+        ]
+      }
+    },
+    "/api/v1/vault/trash": {
+      "get": {
+        "operationId": "VaultController_trash",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrashItemDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "US-13: items in the trash, with the date each will be deleted for good",
+        "tags": [
+          "Vault"
+        ]
+      }
+    },
+    "/api/v1/vault/items/{id}/restore": {
+      "post": {
+        "operationId": "VaultController_restore",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultItemDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: Not found (or not yours)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`VAULT_FULL`: Vault quota reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "US-13: restore an item from the trash",
+        "tags": [
+          "Vault"
+        ]
+      }
+    },
+    "/api/v1/vault/trash/{id}": {
+      "delete": {
+        "operationId": "VaultController_purge",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurgedDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: Not found (or not yours)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "US-13: delete an item from the trash for good",
+        "tags": [
+          "Vault"
+        ]
+      }
+    },
+    "/api/v1/account": {
+      "get": {
+        "operationId": "AccountController_me",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "My profile and registered devices",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/v1/account/step-up/options": {
+      "post": {
+        "operationId": "AccountController_stepUpOptions",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebAuthnOptionsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "SR-09: start a fresh Face ID check before a sensitive action",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/v1/account/step-up/verify": {
+      "post": {
+        "operationId": "AccountController_stepUpVerify",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebAuthnResponseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`PASSKEY_FAILED`: Face ID check failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "`ACCOUNT_LOCKED`: Locked after too many failures; `retryAfter` says until when",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`TOO_MANY_ATTEMPTS`: Too many checks already in flight; try again in a moment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "SR-09: finish the Face ID check; sensitive actions are allowed for 5 minutes",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/v1/account/password": {
+      "post": {
+        "operationId": "AccountController_changePassword",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordChangedDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`KDF_PARAMS`: Argon2id settings below the agreed minimum<br>`COMPANY_COPY_REQUIRED`: wrappedKeyCompany is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`INVALID_CREDENTIALS`: Wrong password (never says whether the email exists)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry\n\n`STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "`ACCOUNT_LOCKED`: Locked after too many failures; `retryAfter` says until when",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`TOO_MANY_ATTEMPTS`: Too many checks already in flight; try again in a moment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`BUSY`: Sign-in is overloaded; `retryAfterSeconds`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "US-20: change the master password. Needs the current password proof and Face ID in the last 5 minutes; other sessions end",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/v1/account/sessions": {
+      "get": {
+        "operationId": "AccountController_sessionsList",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SessionRowDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "US-21: where I am signed in",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/v1/account/sessions/{id}": {
+      "delete": {
+        "operationId": "AccountController_endSession",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionEndedDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: Not found (or not yours)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "US-21: end one session",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/v1/account/activity": {
+      "get": {
+        "operationId": "AccountController_activity",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 50,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "US-16: my sign-ins, failures, device and password changes, newest first",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/v1/recovery/passkey/options": {
+      "post": {
+        "operationId": "RecoveryController_options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebAuthnOptionsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Start Face ID recovery (no email needed: the passkey says who you are)",
+        "tags": [
+          "Recovery"
+        ]
+      }
+    },
+    "/api/v1/recovery/passkey/verify": {
+      "post": {
+        "operationId": "RecoveryController_verify",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebAuthnResponseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryVerifiedDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`RECOVERY_FAILED`: Face ID recovery check failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "`ACCOUNT_LOCKED`: Locked after too many failures; `retryAfter` says until when",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`TOO_MANY_ATTEMPTS`: Too many checks already in flight; try again in a moment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Check Face ID; returns the passkey vault key backup and a one-time recovery token",
+        "tags": [
+          "Recovery"
+        ]
+      }
+    },
+    "/api/v1/recovery/complete": {
+      "post": {
+        "operationId": "RecoveryController_complete",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryCompleteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryCompletedDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`KDF_PARAMS`: Argon2id settings below the agreed minimum",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`RECOVERY_EXPIRED`: Recovery request expired or not valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`BUSY`: Sign-in is overloaded; `retryAfterSeconds`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set the new master password after recovery; ends all sessions",
+        "tags": [
+          "Recovery"
+        ]
+      }
+    },
+    "/api/v1/recovery/device/start": {
+      "post": {
+        "operationId": "RecoveryController_deviceStart",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "US-23: lost my device but know my password. Emails a 15-minute link",
+        "tags": [
+          "Recovery"
+        ]
+      }
+    },
+    "/api/v1/recovery/device/verify": {
+      "post": {
+        "operationId": "RecoveryController_deviceVerify",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceRecoveryVerifyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextStepDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`LINK_INVALID`: Emailed link is wrong or already used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`INVALID_CREDENTIALS`: Wrong password (never says whether the email exists)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`LINK_EXPIRED`: Emailed link has expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "`ACCOUNT_LOCKED`: Locked after too many failures; `retryAfter` says until when",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`TOO_MANY_ATTEMPTS`: Too many checks already in flight; try again in a moment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`BUSY`: Sign-in is overloaded; `retryAfterSeconds`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "US-23: emailed link + master password proof. Returns an enrolment session to register the new device",
+        "tags": [
+          "Recovery"
+        ]
+      }
+    },
+    "/api/v1/admin/users": {
+      "get": {
+        "operationId": "AdminController_list",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "disabled",
+                "locked"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 25,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header\n\n`FORBIDDEN`: Admins only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "List staff; search by name or email, filter by status",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{id}": {
+      "get": {
+        "operationId": "AdminController_details",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header\n\n`FORBIDDEN`: Admins only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: Not found (or not yours)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "Staff details: devices, sessions, lockout",
+        "tags": [
+          "Admin"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminController_patch",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminUserPatchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`NOTHING_TO_CHANGE`: No fields to change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SELF_CHANGE`: Admins cannot disable or re-role themselves\n\n`STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: Not found (or not yours)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "Disable, enable or change role (US-27). Disabling signs them out everywhere at once (SR-15)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{id}/unlock": {
+      "post": {
+        "operationId": "AdminController_unlock",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: Not found (or not yours)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "Clear a lockout (US-28)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{id}/sessions/revoke": {
+      "post": {
+        "operationId": "AdminController_revoke",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EndedDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: Not found (or not yours)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "Sign someone out everywhere (US-28)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/v1/security/not-me": {
+      "post": {
+        "operationId": "SecurityController_notMe",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotMeDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`LINK_INVALID`: Emailed link is wrong or already used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "US-25: 'This wasn't me'. Signs the account out everywhere and tells IT",
+        "tags": [
+          "Security"
+        ]
+      }
+    },
+    "/api/v1/admin/audit": {
+      "get": {
+        "operationId": "AdminAuditController_list",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "userId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "event",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "signin.password_failed",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-11-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-11-30",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header\n\n`FORBIDDEN`: Admins only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "US-29: audit log, filter by person, event and date, newest first",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/v1/admin/settings": {
+      "get": {
+        "operationId": "AdminAuditController_get",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsOutDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header\n\n`FORBIDDEN`: Admins only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "US-30: current rules (allowed email domains, idle timeout, lockout)",
+        "tags": [
+          "Admin"
+        ]
+      },
+      "put": {
+        "operationId": "AdminAuditController_put",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsOutDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "US-30: change rules. Needs Face ID in the last 5 minutes; every change is logged",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/v1/admin/recoveries": {
+      "get": {
+        "operationId": "AdminRecoveriesController_list",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "pending_approval",
+                "approved",
+                "rejected",
+                "completed",
+                "expired"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminRecoveryDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`CSRF`: Missing or wrong x-csrf-token header\n\n`FORBIDDEN`: Admins only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "Full-recovery requests (default: waiting for approval)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/v1/admin/recoveries/{id}/approve": {
+      "post": {
+        "operationId": "AdminRecoveriesController_approve",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SELF_APPROVAL`: Admins cannot decide their own recovery\n\n`STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: Not found (or not yours)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`ALREADY_DECIDED`: Request already approved or rejected<br>`NO_COMPANY_KEY`: Account has no company recovery copy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`RECOVERY_EXPIRED`: Recovery request expired or not valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`RECOVERY_SERVICE_UNAVAILABLE`: Recovery-key service not reachable or not set up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "Approve a full recovery. Needs Face ID in the last 5 minutes; not for your own account",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/v1/admin/recoveries/{id}/reject": {
+      "post": {
+        "operationId": "AdminRecoveriesController_reject",
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "description": "Required on POST/PUT/PATCH/DELETE",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminRecoveryDecisionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SELF_APPROVAL`: Admins cannot decide their own recovery\n\n`STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: Not found (or not yours)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`ALREADY_DECIDED`: Request already approved or rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`RECOVERY_EXPIRED`: Recovery request expired or not valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "gh_session": []
+          }
+        ],
+        "summary": "Reject a full recovery. Needs Face ID in the last 5 minutes",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/v1/recovery/full/start": {
+      "post": {
+        "operationId": "FullRecoveryController_start",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`RECOVERY_SERVICE_UNAVAILABLE`: Recovery-key service not reachable or not set up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "US-24: lost password and every device. Emails a 15-minute link",
+        "tags": [
+          "Recovery"
+        ]
+      }
+    },
+    "/api/v1/recovery/full/verify": {
+      "post": {
+        "operationId": "FullRecoveryController_verify",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FullRecoveryVerifyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullRecoveryRequestDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`BAD_PUBLIC_KEY`: One-off key must be RSA 2048+ SPKI<br>`LINK_INVALID`: Emailed link is wrong or already used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`LINK_EXPIRED`: Emailed link has expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "US-24: link + the browser's one-off public key. Creates a request for an admin to approve",
+        "tags": [
+          "Recovery"
+        ]
+      }
+    },
+    "/api/v1/recovery/full/status": {
+      "post": {
+        "operationId": "FullRecoveryController_status",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryTokenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FullRecoveryStatusDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`RECOVERY_EXPIRED`: Recovery request expired or not valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "US-24: check the request. Once approved, returns the vault key encrypted to the one-off key",
+        "tags": [
+          "Recovery"
+        ]
+      }
+    },
+    "/api/v1/recovery/full/complete": {
+      "post": {
+        "operationId": "FullRecoveryController_complete",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryCompleteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NextStepDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`KDF_PARAMS`: Argon2id settings below the agreed minimum",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`NOT_APPROVED`: Full recovery not approved yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`BUSY`: Sign-in is overloaded; `retryAfterSeconds`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "US-24: set the new master password. Old devices are removed; returns an enrolment session to add Face ID",
+        "tags": [
+          "Recovery"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Bridge Gatehouse API",
+    "description": "Private, browser-encrypted password vault for TheBridge staff. All routes are under /api/v1.\n\nErrors always look like `{ statusCode, code, message }`. Any endpoint can also return `400` (validation, listed in `message`), `415 UNSUPPORTED_MEDIA_TYPE` (send JSON) and `429` (rate limit). Changing requests need the `x-csrf-token` header.",
+    "version": "1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "cookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "gh_session"
+      }
+    },
+    "schemas": {
+      "LiveDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "ok"
+          },
+          "version": {
+            "type": "string",
+            "example": "1.0.0"
+          },
+          "startedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "version",
+          "startedAt"
+        ]
+      },
+      "KdfParamsOut": {
+        "type": "object",
+        "properties": {
+          "algorithm": {
+            "type": "string",
+            "example": "argon2id"
+          },
+          "memoryKiB": {
+            "type": "number",
+            "example": 65536
+          },
+          "iterations": {
+            "type": "number",
+            "example": 3
+          },
+          "parallelism": {
+            "type": "number",
+            "example": 1
+          }
+        },
+        "required": [
+          "algorithm",
+          "memoryKiB",
+          "iterations",
+          "parallelism"
+        ]
+      },
+      "PublicConfigDto": {
+        "type": "object",
+        "properties": {
+          "allowedEmailDomains": {
+            "example": [
+              "thebridge.com"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "kdfDefaults": {
+            "$ref": "#/components/schemas/KdfParamsOut"
+          },
+          "rpId": {
+            "type": "string",
+            "example": "localhost"
+          },
+          "recoveryPublicKey": {
+            "type": "object",
+            "nullable": true,
+            "description": "Company recovery public key (PEM, RSA-OAEP SHA-256); null when not set up"
+          },
+          "idleTimeoutMinutes": {
+            "type": "number",
+            "example": 10
+          },
+          "clipboardClearSeconds": {
+            "type": "number",
+            "example": 30
+          },
+          "minPasswordLength": {
+            "type": "number",
+            "example": 12
+          },
+          "vaultMaxItems": {
+            "type": "number",
+            "example": 5000
+          }
+        },
+        "required": [
+          "allowedEmailDomains",
+          "kdfDefaults",
+          "rpId",
+          "idleTimeoutMinutes",
+          "clipboardClearSeconds",
+          "minPasswordLength",
+          "vaultMaxItems"
+        ]
+      },
+      "DevMailDto": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "to",
+          "subject",
+          "text"
+        ]
+      },
+      "SignupStartDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "ama.owusu@thebridge.com"
+          },
+          "name": {
+            "type": "string",
+            "example": "Ama Owusu"
+          }
+        },
+        "required": [
+          "email",
+          "name"
+        ]
+      },
+      "MessageDto": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "If this email can be used, we've sent a link."
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
+      "ErrorDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "example": 401
+          },
+          "code": {
+            "type": "string",
+            "example": "INVALID_CREDENTIALS",
+            "description": "Stable code for the frontend to switch on"
+          },
+          "message": {
+            "type": "string",
+            "example": "Email or password is incorrect.",
+            "description": "Plain-language message that can be shown as is"
+          }
+        },
+        "required": [
+          "statusCode",
+          "code",
+          "message"
+        ]
+      },
+      "TokenDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Token from the emailed link"
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "SignupVerifyDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kdfParams": {
+            "$ref": "#/components/schemas/KdfParamsOut"
+          }
+        },
+        "required": [
+          "email",
+          "name",
+          "kdfParams"
+        ]
+      },
+      "KdfParamsDto": {
+        "type": "object",
+        "properties": {
+          "algorithm": {
+            "type": "string",
+            "example": "argon2id"
+          },
+          "memoryKiB": {
+            "type": "number",
+            "example": 65536
+          },
+          "iterations": {
+            "type": "number",
+            "example": 3
+          },
+          "parallelism": {
+            "type": "number",
+            "example": 1
+          }
+        },
+        "required": [
+          "algorithm",
+          "memoryKiB",
+          "iterations",
+          "parallelism"
+        ]
+      },
+      "SignupCompleteDto": {
+        "type": "object",
+        "properties": {
+          "salt": {
+            "type": "string",
+            "description": "base64, 16+ random bytes for Argon2id"
+          },
+          "kdfParams": {
+            "$ref": "#/components/schemas/KdfParamsDto"
+          },
+          "authProof": {
+            "type": "string",
+            "description": "base64 of the 32-byte proof derived from the master password"
+          },
+          "wrappedKeyPw": {
+            "type": "string",
+            "description": "Vault key encrypted with the password-derived key"
+          },
+          "token": {
+            "type": "string"
+          },
+          "wrappedKeyCompany": {
+            "type": "string",
+            "description": "Vault key encrypted to the company recovery public key (SR-12)"
+          }
+        },
+        "required": [
+          "salt",
+          "kdfParams",
+          "authProof",
+          "wrappedKeyPw",
+          "token"
+        ]
+      },
+      "NextStepDto": {
+        "type": "object",
+        "properties": {
+          "csrfToken": {
+            "type": "string",
+            "description": "Send back in the x-csrf-token header on every changing request"
+          },
+          "next": {
+            "type": "string",
+            "example": "passkey",
+            "description": "What the browser does next: 'passkey' | 'register_passkey'"
+          }
+        },
+        "required": [
+          "csrfToken",
+          "next"
+        ]
+      },
+      "PasskeyDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "deviceName": {
+            "type": "string",
+            "example": "Ama's iPhone"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "deviceName",
+          "createdAt"
+        ]
+      },
+      "PasskeyRegisterOptionsDto": {
+        "type": "object",
+        "properties": {
+          "deviceName": {
+            "type": "string",
+            "example": "Ama's iPhone"
+          }
+        },
+        "required": [
+          "deviceName"
+        ]
+      },
+      "WebAuthnOptionsDto": {
+        "type": "object",
+        "properties": {
+          "challenge": {
+            "type": "string",
+            "description": "base64url challenge, single use, 5 minutes"
+          },
+          "rpId": {
+            "type": "string",
+            "example": "localhost"
+          },
+          "timeout": {
+            "type": "number",
+            "example": 60000
+          },
+          "userVerification": {
+            "type": "string",
+            "example": "required"
+          },
+          "allowCredentials": {
+            "description": "Sign-in/step-up: your passkeys (with \"hybrid\" for the QR code). Recovery: empty (discoverable)",
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "rp": {
+            "type": "object",
+            "description": "Registration only: rp, user, pubKeyCredParams, excludeCredentials, authenticatorSelection, extensions.prf"
+          }
+        },
+        "required": [
+          "challenge"
+        ]
+      },
+      "PasskeyRegisterVerifyDto": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "description": "PublicKeyCredential JSON from @simplewebauthn/browser"
+          },
+          "deviceName": {
+            "type": "string",
+            "example": "Ama's iPhone"
+          },
+          "wrappedKeyPasskey": {
+            "type": "string",
+            "description": "Vault key encrypted with the key from this passkey (PRF), for Face ID recovery"
+          }
+        },
+        "required": [
+          "response",
+          "deviceName",
+          "wrappedKeyPasskey"
+        ]
+      },
+      "PasskeyRegisteredDto": {
+        "type": "object",
+        "properties": {
+          "csrfToken": {
+            "type": "string",
+            "description": "Send back in the x-csrf-token header on every changing request"
+          },
+          "passkey": {
+            "$ref": "#/components/schemas/PasskeyDto"
+          }
+        },
+        "required": [
+          "csrfToken",
+          "passkey"
+        ]
+      },
+      "PasskeyRenameDto": {
+        "type": "object",
+        "properties": {
+          "deviceName": {
+            "type": "string",
+            "example": "Ama's MacBook"
+          }
+        },
+        "required": [
+          "deviceName"
+        ]
+      },
+      "RemovedDeviceDto": {
+        "type": "object",
+        "properties": {
+          "removed": {
+            "$ref": "#/components/schemas/PasskeyDto"
+          }
+        },
+        "required": [
+          "removed"
+        ]
+      },
+      "EmailDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "ama.owusu@thebridge.com"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "PreloginDto": {
+        "type": "object",
+        "properties": {
+          "salt": {
+            "type": "string",
+            "description": "base64 salt for Argon2id (fake but stable for unknown emails)"
+          },
+          "kdfParams": {
+            "$ref": "#/components/schemas/KdfParamsOut"
+          }
+        },
+        "required": [
+          "salt",
+          "kdfParams"
+        ]
+      },
+      "PasswordSignInDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "ama.owusu@thebridge.com"
+          },
+          "authProof": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "authProof"
+        ]
+      },
+      "WebAuthnResponseDto": {
+        "type": "object",
+        "properties": {
+          "response": {
+            "type": "object",
+            "description": "PublicKeyCredential JSON from @simplewebauthn/browser"
+          }
+        },
+        "required": [
+          "response"
+        ]
+      },
+      "UserBriefDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "staff",
+              "admin"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name"
+        ]
+      },
+      "VaultUnlockDto": {
+        "type": "object",
+        "properties": {
+          "wrappedKeyPw": {
+            "type": "string",
+            "description": "Vault key encrypted with the password-derived key"
+          },
+          "salt": {
+            "type": "string"
+          },
+          "kdfParams": {
+            "$ref": "#/components/schemas/KdfParamsOut"
+          }
+        },
+        "required": [
+          "wrappedKeyPw",
+          "salt",
+          "kdfParams"
+        ]
+      },
+      "SignInDto": {
+        "type": "object",
+        "properties": {
+          "csrfToken": {
+            "type": "string",
+            "description": "Send back in the x-csrf-token header on every changing request"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserBriefDto"
+          },
+          "vault": {
+            "$ref": "#/components/schemas/VaultUnlockDto"
+          }
+        },
+        "required": [
+          "csrfToken",
+          "user",
+          "vault"
+        ]
+      },
+      "SessionInfoDto": {
+        "type": "object",
+        "properties": {
+          "csrfToken": {
+            "type": "string",
+            "description": "Send back in the x-csrf-token header on every changing request"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "partial",
+              "enrol",
+              "full"
+            ]
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserBriefDto"
+          }
+        },
+        "required": [
+          "csrfToken",
+          "stage",
+          "expiresAt",
+          "user"
+        ]
+      },
+      "EndedDto": {
+        "type": "object",
+        "properties": {
+          "ended": {
+            "type": "number",
+            "description": "How many sessions were ended"
+          }
+        },
+        "required": [
+          "ended"
+        ]
+      },
+      "VaultItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "encryptedData": {
+            "type": "object",
+            "nullable": true,
+            "description": "Ciphertext envelope; null for deleted items in a sync list"
+          },
+          "revision": {
+            "type": "number",
+            "description": "Send back on PUT to detect conflicts"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "deleted",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "VaultListDto": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "number",
+            "description": "Current vault revision; pass as ?since= next time to get only changes"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VaultItemDto"
+            }
+          }
+        },
+        "required": [
+          "revision",
+          "items"
+        ]
+      },
+      "VaultItemCreateDto": {
+        "type": "object",
+        "properties": {
+          "encryptedData": {
+            "type": "string",
+            "description": "AES-256-GCM ciphertext made in the browser (site, address, username, password, notes)"
+          }
+        },
+        "required": [
+          "encryptedData"
+        ]
+      },
+      "VaultItemUpdateDto": {
+        "type": "object",
+        "properties": {
+          "encryptedData": {
+            "type": "string",
+            "description": "AES-256-GCM ciphertext made in the browser (site, address, username, password, notes)"
+          },
+          "revision": {
+            "type": "number",
+            "description": "The revision the browser last saw; a mismatch returns 409"
+          }
+        },
+        "required": [
+          "encryptedData",
+          "revision"
+        ]
+      },
+      "TrashedDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "number"
+          },
+          "deleted": {
+            "type": "boolean",
+            "example": true
+          },
+          "purgeAfter": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "deleted",
+          "purgeAfter"
+        ]
+      },
+      "TrashItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "encryptedData": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "number"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "purgeAfter": {
+            "format": "date-time",
+            "type": "string",
+            "description": "Wiped for good after this date"
+          }
+        },
+        "required": [
+          "id",
+          "encryptedData",
+          "revision",
+          "deletedAt",
+          "purgeAfter"
+        ]
+      },
+      "PurgedDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "number"
+          },
+          "purged": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "purged"
+        ]
+      },
+      "AccountDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "staff",
+              "admin"
+            ]
+          },
+          "needsCompanyCopy": {
+            "type": "boolean",
+            "description": "A company recovery key exists but this vault has no copy yet: send wrappedKeyCompany on the next password change"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastLoginAt": {
+            "type": "object",
+            "nullable": true
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PasskeyDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "needsCompanyCopy",
+          "createdAt",
+          "devices"
+        ]
+      },
+      "StepUpDto": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "example": true
+          },
+          "validForMinutes": {
+            "type": "number",
+            "example": 5
+          }
+        },
+        "required": [
+          "ok",
+          "validForMinutes"
+        ]
+      },
+      "ChangePasswordDto": {
+        "type": "object",
+        "properties": {
+          "salt": {
+            "type": "string",
+            "description": "base64, 16+ random bytes for Argon2id"
+          },
+          "kdfParams": {
+            "$ref": "#/components/schemas/KdfParamsDto"
+          },
+          "authProof": {
+            "type": "string",
+            "description": "base64 of the 32-byte proof derived from the master password"
+          },
+          "wrappedKeyPw": {
+            "type": "string",
+            "description": "Vault key encrypted with the password-derived key"
+          },
+          "currentAuthProof": {
+            "type": "string",
+            "description": "Proof derived from the CURRENT master password"
+          },
+          "wrappedKeyCompany": {
+            "type": "string",
+            "description": "Vault key encrypted to the company recovery key. Required when GET /account says needsCompanyCopy"
+          }
+        },
+        "required": [
+          "salt",
+          "kdfParams",
+          "authProof",
+          "wrappedKeyPw",
+          "currentAuthProof"
+        ]
+      },
+      "PasswordChangedDto": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "example": true
+          },
+          "otherSessionsEnded": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "ok",
+          "otherSessionsEnded"
+        ]
+      },
+      "SessionRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastSeenAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ip": {
+            "type": "object",
+            "nullable": true
+          },
+          "userAgent": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "current",
+          "createdAt",
+          "lastSeenAt"
+        ]
+      },
+      "SessionEndedDto": {
+        "type": "object",
+        "properties": {
+          "ended": {
+            "type": "boolean",
+            "example": true
+          },
+          "current": {
+            "type": "boolean",
+            "description": "True when you ended the session you are using"
+          }
+        },
+        "required": [
+          "ended",
+          "current"
+        ]
+      },
+      "ActivityRowDto": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "string",
+            "example": "signin.completed"
+          },
+          "label": {
+            "type": "string",
+            "example": "Signed in"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ip": {
+            "type": "object",
+            "nullable": true
+          },
+          "device": {
+            "type": "object",
+            "nullable": true
+          },
+          "byAdmin": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "event",
+          "label",
+          "at",
+          "byAdmin"
+        ]
+      },
+      "ActivityListDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityRowDto"
+            }
+          }
+        },
+        "required": [
+          "page",
+          "pageSize",
+          "total",
+          "items"
+        ]
+      },
+      "RecoveryVerifiedDto": {
+        "type": "object",
+        "properties": {
+          "recoveryToken": {
+            "type": "string",
+            "description": "One-time token for /recovery/complete (10 minutes)"
+          },
+          "expiresInMinutes": {
+            "type": "number"
+          },
+          "email": {
+            "type": "string"
+          },
+          "wrappedKeyPasskey": {
+            "type": "string",
+            "description": "This passkey's backup of the vault key; open it with the passkey's PRF key"
+          },
+          "kdfParams": {
+            "$ref": "#/components/schemas/KdfParamsOut"
+          }
+        },
+        "required": [
+          "recoveryToken",
+          "expiresInMinutes",
+          "email",
+          "wrappedKeyPasskey",
+          "kdfParams"
+        ]
+      },
+      "RecoveryCompleteDto": {
+        "type": "object",
+        "properties": {
+          "salt": {
+            "type": "string",
+            "description": "base64, 16+ random bytes for Argon2id"
+          },
+          "kdfParams": {
+            "$ref": "#/components/schemas/KdfParamsDto"
+          },
+          "authProof": {
+            "type": "string",
+            "description": "base64 of the 32-byte proof derived from the master password"
+          },
+          "wrappedKeyPw": {
+            "type": "string",
+            "description": "Vault key encrypted with the password-derived key"
+          },
+          "recoveryToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "salt",
+          "kdfParams",
+          "authProof",
+          "wrappedKeyPw",
+          "recoveryToken"
+        ]
+      },
+      "RecoveryCompletedDto": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "example": true
+          },
+          "next": {
+            "type": "string",
+            "example": "sign_in"
+          }
+        },
+        "required": [
+          "ok",
+          "next"
+        ]
+      },
+      "DeviceRecoveryVerifyDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Token from the emailed link"
+          },
+          "authProof": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "authProof"
+        ]
+      },
+      "AdminUserDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "staff",
+              "admin"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled",
+              "locked"
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "lockedUntil": {
+            "type": "object",
+            "nullable": true
+          },
+          "failedAttempts": {
+            "type": "number"
+          },
+          "devices": {
+            "type": "number",
+            "description": "Number of registered devices"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastLoginAt": {
+            "type": "object",
+            "nullable": true
+          },
+          "activeSessions": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "role",
+          "status",
+          "active",
+          "failedAttempts",
+          "devices",
+          "createdAt",
+          "activeSessions"
+        ]
+      },
+      "AdminUserListDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminUserDto"
+            }
+          }
+        },
+        "required": [
+          "page",
+          "pageSize",
+          "total",
+          "items"
+        ]
+      },
+      "AdminUserPatchDto": {
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "staff",
+              "admin"
+            ]
+          }
+        }
+      },
+      "NotMeDto": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "example": true
+          },
+          "ended": {
+            "type": "number"
+          },
+          "next": {
+            "type": "string",
+            "example": "Change your master password and contact IT."
+          }
+        },
+        "required": [
+          "ok",
+          "ended"
+        ]
+      },
+      "AuditRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "event": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ip": {
+            "type": "object",
+            "nullable": true
+          },
+          "detail": {
+            "type": "object",
+            "nullable": true
+          },
+          "userId": {
+            "type": "object",
+            "nullable": true
+          },
+          "userEmail": {
+            "type": "object",
+            "nullable": true
+          },
+          "actorId": {
+            "type": "object",
+            "nullable": true
+          },
+          "actorEmail": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "event",
+          "createdAt"
+        ]
+      },
+      "AuditListDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditRowDto"
+            }
+          }
+        },
+        "required": [
+          "page",
+          "pageSize",
+          "total",
+          "items"
+        ]
+      },
+      "SettingsOutDto": {
+        "type": "object",
+        "properties": {
+          "allowedEmailDomains": {
+            "example": [
+              "thebridge.com"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "idleTimeoutMinutes": {
+            "type": "number",
+            "example": 10
+          },
+          "lockoutMaxAttempts": {
+            "type": "number",
+            "example": 5
+          },
+          "lockoutMinutes": {
+            "type": "number",
+            "example": 15
+          }
+        },
+        "required": [
+          "allowedEmailDomains",
+          "idleTimeoutMinutes",
+          "lockoutMaxAttempts",
+          "lockoutMinutes"
+        ]
+      },
+      "SettingsDto": {
+        "type": "object",
+        "properties": {
+          "allowedEmailDomains": {
+            "example": [
+              "thebridge.com"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "idleTimeoutMinutes": {
+            "type": "number",
+            "example": 10
+          },
+          "lockoutMaxAttempts": {
+            "type": "number",
+            "example": 5
+          },
+          "lockoutMinutes": {
+            "type": "number",
+            "example": 15
+          }
+        }
+      },
+      "AdminRecoveryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "example": "pending_approval"
+          },
+          "ip": {
+            "type": "object",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "decidedAt": {
+            "type": "object",
+            "nullable": true
+          },
+          "reason": {
+            "type": "object",
+            "nullable": true
+          },
+          "userId": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "createdAt",
+          "expiresAt",
+          "userId",
+          "email",
+          "name"
+        ]
+      },
+      "DecisionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status"
+        ]
+      },
+      "AdminRecoveryDecisionDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why (shown to the staff member on rejection)"
+          }
+        }
+      },
+      "FullRecoveryVerifyDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Token from the emailed link"
+          },
+          "recipientPublicKey": {
+            "type": "string",
+            "description": "base64 SPKI of a fresh RSA-OAEP (SHA-256, 2048+ bit) public key made in the browser"
+          }
+        },
+        "required": [
+          "token",
+          "recipientPublicKey"
+        ]
+      },
+      "FullRecoveryRequestDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "recoveryToken": {
+            "type": "string",
+            "description": "Keep in this browser; used for /status and /complete"
+          },
+          "status": {
+            "type": "string",
+            "example": "pending_approval"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestId",
+          "recoveryToken",
+          "status",
+          "expiresAt"
+        ]
+      },
+      "RecoveryTokenDto": {
+        "type": "object",
+        "properties": {
+          "recoveryToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recoveryToken"
+        ]
+      },
+      "FullRecoveryStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "expired"
+            ]
+          },
+          "reason": {
+            "type": "object",
+            "nullable": true
+          },
+          "rewrappedKey": {
+            "type": "object",
+            "nullable": true,
+            "description": "When approved: the vault key encrypted to your one-off key (RSA-OAEP SHA-256, base64)"
+          },
+          "kdfParams": {
+            "$ref": "#/components/schemas/KdfParamsOut"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "kdfParams",
+          "expiresAt"
+        ]
+      }
+    }
+  }
+}
