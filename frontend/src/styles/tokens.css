@@ -1,0 +1,128 @@
+/*
+ * Design tokens: the approved "Selected 2" look (Bento + docked blue sidebar).
+ * Source of truth: the preview HTML (Desktop/efiewura-ui-preview.html, #style=selected2).
+ * Each token becomes a Tailwind utility: --color-brand -> bg-brand / text-brand, --shadow-btn -> shadow-btn…
+ */
+@theme {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Urbanist Variable', 'Geist Variable', sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+
+  /* Below 700px wide: the phone layout (no sidebar, no cards, bottom bar). */
+  --breakpoint-md: 43.75rem;
+
+  /* brand (#020887 is sampled from the Bridge Blueprint Solutions logo) */
+  --color-brand: #020887;
+  --color-brand-bright: #2f49ff;
+  --color-brand-mid: #08118f;
+  --color-brand-deep: #01066a;
+  --color-brand-soft: #ebeeff;
+  --color-brand-tint: #f1f3ff;
+  --color-focus: #dce2ff;
+
+  /* ink and surfaces */
+  --color-ink: #0a0f2e;
+  --color-ink-2: #434a69;
+  --color-muted: #737a99;
+  --color-line: #eceff5;
+  --color-edge: #e3e7f0;
+  --color-hover: #f4f6fb;
+  --color-canvas: #eceff6;
+  --color-field: #f5f7fb;
+  --color-track: #e6e9f2;
+  --color-switch-off: #dde1ec;
+  --color-silver: #c3c6cf;
+
+  /* status */
+  --color-ok: #0f8a5a;
+  --color-ok-soft: #e4f6ee;
+  --color-warn: #a86c00;
+  --color-warn-soft: #fff3d9;
+  --color-bad: #c42f38;
+  --color-bad-soft: #fde9eb;
+
+  /* accents on blue (auto-lock ring, badges, active tab dot) */
+  --color-signal: #22d3ee;
+  --color-signal-light: #7debfb;
+  --color-night: #04122a;
+
+  /* letter tiles for sites without a logo */
+  --color-tone-0: #ebeeff;
+  --color-tone-0-ink: #020887;
+  --color-tone-1: #e1f1ff;
+  --color-tone-1-ink: #0a5ba0;
+  --color-tone-2: #eeeaff;
+  --color-tone-2-ink: #3b2db5;
+  --color-tone-3: #e1f5f1;
+  --color-tone-3-ink: #0b6b5e;
+
+  /* corners */
+  --radius-control: 0.75rem; /* buttons, fields: 12px */
+  --radius-tile: 0.875rem; /* rows, small panels: 14px */
+  --radius-sheet: 1.5rem; /* the white content sheet: 24px */
+  --radius-modal: 1.625rem; /* dialogs: 26px */
+  --radius-panel: 1.75rem; /* the sign-in card: 28px */
+
+  /* shadows */
+  --shadow-btn: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 8px 18px -8px rgb(2 8 135 / 0.55);
+  --shadow-panel: 0 40px 80px -40px rgb(2 8 135 / 0.35), 0 2px 6px rgb(10 15 46 / 0.04);
+  --shadow-sheet: 0 24px 60px -24px rgb(0 0 0 / 0.55);
+  --shadow-pill: 0 8px 20px -10px rgb(0 0 0 / 0.5);
+  --shadow-toast: 0 18px 40px -14px rgb(0 0 0 / 0.5);
+  --shadow-tabbar: 0 -12px 30px -14px rgb(2 8 135 / 0.55);
+  --shadow-raised: 0 12px 24px -8px rgb(2 8 135 / 0.6);
+  --shadow-focus: 0 0 0 4px var(--color-focus);
+  --shadow-knob: 0 1px 3px rgb(0 0 0 / 0.25);
+
+  /* motion: the slow ease-in-out is the sidebar's */
+  --ease-slow: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-scan: scan 2.4s infinite;
+  --animate-drift: drift 22s var(--ease-slow) infinite alternate;
+  --animate-drift-flip: drift-flip 26s var(--ease-slow) infinite alternate;
+  --animate-drop: drop 0.45s var(--ease-soft);
+  --animate-rise: rise 0.45s var(--ease-soft);
+  --animate-fade: fade 0.3s ease;
+
+  @keyframes scan {
+    0% {
+      transform: scale(0.65);
+      opacity: 0.8;
+    }
+    100% {
+      transform: scale(1.18);
+      opacity: 0;
+    }
+  }
+  @keyframes drift {
+    to {
+      transform: translate(30px, -24px);
+    }
+  }
+  @keyframes drift-flip {
+    from {
+      transform: rotate(180deg);
+    }
+    to {
+      transform: rotate(180deg) translate(26px, -20px);
+    }
+  }
+  @keyframes drop {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.98);
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
