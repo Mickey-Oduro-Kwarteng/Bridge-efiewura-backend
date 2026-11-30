@@ -1,0 +1,27 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { RouterProvider } from 'react-router/dom'
+import { env } from '@/config/env'
+import { Overlays } from '@/app/Overlays'
+import { router } from '@/router/routes'
+import { startIdleWatch } from '@/session/idle'
+import { bootstrap } from '@/session/session'
+import './styles/index.css'
+
+async function start() {
+  if (env.mockApi) {
+    const { startMockApi } = await import('@/mocks/browser')
+    await startMockApi()
+  }
+  startIdleWatch()
+  void bootstrap()
+
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <RouterProvider router={router} />
+      <Overlays />
+    </StrictMode>,
+  )
+}
+
+void start()
