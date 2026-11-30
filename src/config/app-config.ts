@@ -22,12 +22,18 @@ export interface AppConfig {
   /** S1: the local test inbox (/dev/inbox and in-memory copies of mail). Needs DEV_INBOX=true; never in production. */
   devInbox: boolean;
   logLevel: string;
+  /** GH-17: real email through Resend when set; otherwise SMTP, otherwise the local inbox folder. */
+  resendApiKey?: string;
   smtpHost?: string;
   smtpPort: number;
   mailFrom: string;
   itAlertEmail: string;
   inboxDir: string;
   recoveryPublicKeyPem: string | null;
+  /** GH-16: the separate recovery-key service (internal network only) and the token the API uses to call it. */
+  recoveryService: { url: string | null; token: string | null };
+  /** How long a full-recovery request waits for an admin before it expires. */
+  fullRecoveryHours: number;
   // Security rules (SR-06, SR-07, SR-02). Settings table can override in the follow-up.
   lockout: { maxAttempts: number; minutes: number };
   /** S4: Face ID recovery has its own counter, so wrong passwords never block it. */
@@ -90,6 +96,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const devInbox = bool(env.DEV_INBOX, false);
   if (prod && devInbox) throw new Error('DEV_INBOX cannot be enabled in production: it exposes sign-up links');
 
+  if (prod && !env.RESEND_API_KEY && !env.SMTP_HOST) {
+    throw new Error('Production needs RESEND_API_KEY or SMTP_HOST: security alerts must reach people');
+  }
+
   const origins = list(env.WEB_ORIGIN, 'http://localhost:5173');
   if (prod && origins.some((o) => !o.startsWith('https://'))) throw new Error('WEB_ORIGIN must use https in production');
 
@@ -108,12 +118,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     swagger: !prod && bool(env.SWAGGER, true),
     devInbox,
     logLevel: env.LOG_LEVEL ?? (nodeEnv === 'test' ? 'silent' : 'info'),
+    resendApiKey: env.RESEND_API_KEY || undefined,
     smtpHost: env.SMTP_HOST || undefined,
     smtpPort: int(env.SMTP_PORT, 1025, 'SMTP_PORT'),
     mailFrom: env.MAIL_FROM ?? 'Bridge Gatehouse <no-reply@thebridge.com>',
     itAlertEmail: env.IT_ALERT_EMAIL ?? 'it@thebridge.com',
     inboxDir: env.INBOX_DIR ?? 'var/inbox',
-    recoveryPublicKeyPem: env.RECOVERY_PUBLIC_KEY_PEM || null,
+    recoveryPublicKeyPem: env.RECOVERY_PUBLIC_KEY_PEM ? env.RECOVERY_PUBLIC_KEY_PEM.replace(/\\n/g, '\n') : null,
+    recoveryService: { url: env.RECOVERY_SERVICE_URL || null, token: env.RECOVERY_SERVICE_TOKEN || null },
+    fullRecoveryHours: int(env.FULL_RECOVERY_HOURS, 48, 'FULL_RECOVERY_HOURS'),
     lockout: { maxAttempts: 5, minutes: 15 },
     recoveryLockout: { maxAttempts: 5, minutes: 15 },
     signupMail: { perMinute: int(env.SIGNUP_MAIL_PER_MINUTE, 1, 'SIGNUP_MAIL_PER_MINUTE'), perDay: int(env.SIGNUP_MAIL_PER_DAY, 5, 'SIGNUP_MAIL_PER_DAY') },

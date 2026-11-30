@@ -61,7 +61,11 @@ export async function createApp(config: AppConfig): Promise<INestApplication> {
   if (config.swagger) {
     const doc = new DocumentBuilder()
       .setTitle('Bridge Gatehouse API')
-      .setDescription('Private, browser-encrypted password vault for TheBridge staff. All routes are under /api/v1.')
+      .setDescription(
+        'Private, browser-encrypted password vault for TheBridge staff. All routes are under /api/v1.\n\n' +
+          'Errors always look like `{ statusCode, code, message }`. Any endpoint can also return `400` (validation, listed in `message`), ' +
+          '`415 UNSUPPORTED_MEDIA_TYPE` (send JSON) and `429` (rate limit). Changing requests need the `x-csrf-token` header.',
+      )
       .setVersion('1.0')
       .addCookieAuth(SESSION_COOKIE)
       .build();

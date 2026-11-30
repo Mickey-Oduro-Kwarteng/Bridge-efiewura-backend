@@ -386,7 +386,7 @@ describe('Face ID recovery (US-22, SR-10, demo 6)', () => {
     expect(JSON.parse(open(back.vaultKey, list.body.items[0].encryptedData).toString()).password).toBe('keep-me');
 
     // SR-13: the staff member and IT are told
-    expect(mail.sent.some((m) => m.to === s.email && /password was reset/.test(m.subject))).toBe(true);
+    expect(mail.sent.some((m) => m.to === s.email && /was recovered/.test(m.subject) && /this wasn't me/i.test(m.text))).toBe(true);
     expect(mail.sent.some((m) => m.to === 'it@thebridge.com' && m.text.includes(s.email))).toBe(true);
   });
 

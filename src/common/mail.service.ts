@@ -16,8 +16,8 @@ export interface OutgoingMail {
 }
 
 /**
- * Sends email. Locally there is no real email service (follow-up), so mail goes to
- * Mailpit over SMTP when SMTP_HOST is set, or to .eml files in var/inbox otherwise.
+ * Sends email: through Resend when RESEND_API_KEY is set (GH-17), else over SMTP when
+ * SMTP_HOST is set (e.g. Mailpit locally), else to .eml files in var/inbox.
  *
  * O1: `send` never throws. Mail goes out after the change it reports has been saved,
  * so a mail failure must not turn a saved change into an error for the user.
@@ -47,6 +47,12 @@ export class MailService {
         this.sent.push(message);
         if (this.sent.length > 200) this.sent.shift();
       }
+      if (this.config.resendApiKey) {
+        await this.sendWithResend(message);
+        await this.log.insert({ recipientHash: sha256(mail.to.toLowerCase()), kind });
+        this.logger.log({ msg: 'mail sent', via: 'resend', kind, to: maskEmail(mail.to) });
+        return true;
+      }
       const info = await this.transport.sendMail({ from: this.config.mailFrom, ...message });
       if (!this.config.smtpHost && this.config.env !== 'test') {
         await mkdir(this.config.inboxDir, { recursive: true });
@@ -60,6 +66,17 @@ export class MailService {
       this.logger.error({ msg: 'mail failed', kind, to: maskEmail(mail.to), err: (err as Error).message });
       return false;
     }
+  }
+
+  /** GH-17: Resend's HTTP API (https://resend.com/docs/api-reference/emails/send-email). */
+  private async sendWithResend(message: { to: string; subject: string; text: string }) {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${this.config.resendApiKey}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ from: this.config.mailFrom, to: [message.to], subject: message.subject, text: message.text }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) throw new Error(`Resend answered ${res.status}`);
   }
 
   /** How many mails of this kind went to this address since `since` (S5 cooldown). */

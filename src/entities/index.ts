@@ -19,11 +19,11 @@ import {
 
 export type Role = 'staff' | 'admin';
 export type SessionStage = 'partial' | 'full' | 'enrol';
-export type EmailTokenPurpose = 'signup' | 'device_recovery' | 'full_recovery';
+export type EmailTokenPurpose = 'signup' | 'device_recovery' | 'full_recovery' | 'not_me';
 export type ChallengePurpose = 'register' | 'signin' | 'recovery' | 'step_up';
 export type RecoveryType = 'passkey' | 'device' | 'full';
-export type RecoveryStatus = 'started' | 'completed' | 'expired';
-export type MailKind = 'signup' | 'security_alert' | 'it_alert';
+export type RecoveryStatus = 'started' | 'pending_approval' | 'approved' | 'rejected' | 'completed' | 'expired';
+export type MailKind = 'signup' | 'recovery_link' | 'security_alert' | 'it_alert' | 'admin_notice';
 
 export interface KdfParams {
   algorithm: 'argon2id';
@@ -92,6 +92,8 @@ export class Session {
   @Column({ name: 'user_agent', type: 'varchar', nullable: true }) userAgent!: string | null;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
   @Column({ name: 'last_seen_at', type: 'timestamptz' }) lastSeenAt!: Date;
+  /** SR-09: when Face ID was last checked in this session. Sensitive actions need it within 5 minutes. */
+  @Column({ name: 'step_up_at', type: 'timestamptz', nullable: true }) stepUpAt!: Date | null;
   @Index() @Column({ name: 'expires_at', type: 'timestamptz' }) expiresAt!: Date;
 }
 
@@ -105,7 +107,10 @@ export class VaultItem {
   user!: User;
   @Column({ name: 'encrypted_data', type: 'text' }) encryptedData!: string;
   @Column() revision!: number;
+  /** In the trash since (US-13). Content is kept for 30 days so it can be restored. */
   @Column({ name: 'deleted_at', type: 'timestamptz', nullable: true }) deletedAt!: Date | null;
+  /** Content wiped (deleted permanently, or 30 days in the trash). The row stays as a tombstone for sync. */
+  @Column({ name: 'purged_at', type: 'timestamptz', nullable: true }) purgedAt!: Date | null;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' }) updatedAt!: Date;
 }
@@ -145,6 +150,13 @@ export class RecoveryRequest {
   @Column({ name: 'token_hash', type: 'varchar', nullable: true, unique: true }) tokenHash!: string | null;
   @Column({ name: 'expires_at', type: 'timestamptz', nullable: true }) expiresAt!: Date | null;
   @Column({ type: 'varchar', nullable: true }) ip!: string | null;
+  /** Full recovery (GH-16): the one-off public key made in the staff member's browser. */
+  @Column({ name: 'recipient_public_key', type: 'text', nullable: true }) recipientPublicKey!: string | null;
+  /** Full recovery: the vault key re-encrypted to that public key once an admin approves. Cleared on completion. */
+  @Column({ name: 'rewrapped_key', type: 'text', nullable: true }) rewrappedKey!: string | null;
+  @Column({ name: 'decided_by', type: 'uuid', nullable: true }) decidedBy!: string | null;
+  @Column({ name: 'decided_at', type: 'timestamptz', nullable: true }) decidedAt!: Date | null;
+  @Column({ name: 'decision_reason', type: 'varchar', nullable: true }) decisionReason!: string | null;
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' }) createdAt!: Date;
   @Column({ name: 'completed_at', type: 'timestamptz', nullable: true }) completedAt!: Date | null;
 }

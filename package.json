@@ -10,7 +10,10 @@
     "migration:run": "typeorm-ts-node-commonjs migration:run -d src/data-source.ts",
     "make-admin": "ts-node --transpile-only scripts/make-admin.ts",
     "typecheck": "tsc --noEmit -p .",
-    "test": "jest --runInBand"
+    "test": "jest --runInBand",
+    "start:recovery-key-service": "node dist/recovery-key-service/main.js",
+    "recovery-key:generate": "ts-node --transpile-only scripts/generate-recovery-key.ts",
+    "migration:run:prod": "typeorm migration:run -d dist/data-source.js"
   },
   "author": "",
   "license": "ISC",

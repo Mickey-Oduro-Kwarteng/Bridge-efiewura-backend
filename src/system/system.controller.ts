@@ -3,6 +3,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { HealthCheck, HealthCheckService, TypeOrmHealthIndicator } from '@nestjs/terminus';
 import { SkipThrottle } from '@nestjs/throttler';
 import { MailService } from '../common/mail.service';
+import { SettingsService } from '../common/settings.service';
 import { APP_CONFIG, AppConfig } from '../config/app-config';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -18,6 +19,7 @@ export class SystemController {
     private readonly db: TypeOrmHealthIndicator,
     private readonly mail: MailService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly settings: SettingsService,
   ) {}
 
   @Get('health/live')
@@ -35,13 +37,14 @@ export class SystemController {
 
   @Get('config')
   @ApiOperation({ summary: 'Public settings the browser needs: email domains, Argon2id defaults, recovery public key' })
-  publicConfig() {
+  async publicConfig() {
+    const settings = await this.settings.current();
     return {
-      allowedEmailDomains: this.config.allowedDomains,
+      allowedEmailDomains: settings.allowedEmailDomains,
       kdfDefaults: this.config.kdfDefaults,
       rpId: this.config.rpId,
       recoveryPublicKey: this.config.recoveryPublicKeyPem,
-      idleTimeoutMinutes: this.config.idleTimeoutMinutes,
+      idleTimeoutMinutes: settings.idleTimeoutMinutes,
       clipboardClearSeconds: 30,
       minPasswordLength: 12,
       vaultMaxItems: this.config.vaultQuota.maxItems,

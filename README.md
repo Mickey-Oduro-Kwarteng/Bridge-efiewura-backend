@@ -3,7 +3,9 @@
 Web password vault for TheBridge staff. NestJS + PostgreSQL + TypeORM, Argon2id, WebAuthn passkeys (SimpleWebAuthn).
 Vaults are encrypted in the browser; the server only ever stores ciphertext and cannot read anyone's passwords.
 
-Covers the 3-day build tickets GH-01 to GH-11 (sign-up, two-step sign-in, sessions, lockout, vault, Face ID recovery, admin).
+Covers all backend tickets GH-01 to GH-20: sign-up, two-step sign-in, sessions, lockout, vault with trash, devices and Face ID step-up,
+password change, activity log, three recovery paths (Face ID, lost device, full recovery with the company key), security alerts with
+"This wasn't me", admin (staff, audit log, settings, recovery approvals), Docker, CI and encrypted backups.
 
 ## Setup
 
@@ -82,11 +84,14 @@ createdb gatehouse_test
 DATABASE_URL_TEST=postgresql://gatehouse:gatehouse@localhost:5432/gatehouse_test npm test
 ```
 
-49 tests: 6 unit tests (configuration safety, the Argon2 limiter) and 43 end-to-end tests that run against a real database and follow the day-3 demo: personal email refused, link single-use and
-15-minute expiry, password alone never opens the vault, Face ID completes sign-in, 5 failures lock for 15 minutes
-(on either step, and for unknown emails too), CSRF, sign out / everywhere, idle timeout, vault conflict and deletion sync,
-database holds only ciphertext, Face ID recovery keeps every item, disabling signs someone out at once, and a test that
-no admin response contains any vault data or key material.
+85 tests (`npm test` deletes everything in the test database first, so never point it at your real one):
+
+- `test/unit.spec.ts`, `test/unit-services.spec.ts`: no database. Configuration safety, the Argon2 limiter, the browser crypto
+  reference (key derivation, encryption round trips, tamper detection), password proofs, lockout, Resend, settings, recovery-key input checks.
+- `test/gatehouse.e2e.spec.ts`: the day-3 demo against a real database. Sign-up, two-step sign-in, lockout, CSRF, sessions,
+  vault, Face ID recovery, admin, and the review fixes.
+- `test/tickets.e2e.spec.ts`: GH-12 to GH-19 against a real database and a real recovery-key service. Devices and step-up,
+  password change, sessions, trash, activity, lost device, "This wasn't me", admin audit/settings, full recovery.
 
 ## How the crypto fits together (frontend contract)
 
@@ -111,15 +116,90 @@ never reaches the server.
 
 **Sign-up:** `POST /signup/start` → email link → `POST /signup/verify` → `POST /signup/complete` (enrol session) →
 `POST /passkeys/register/options` → `POST /passkeys/register/verify` (account becomes usable, session becomes full).
+When a company recovery key is set up, `/signup/complete` must include `wrappedKeyCompany`: the vault key encrypted with
+RSA-OAEP (SHA-256) to the public key from `GET /config`.
 
 **Sign-in:** `POST /auth/prelogin` (salt) → `POST /auth/password` (partial session) → `POST /auth/passkey/options` →
 `POST /auth/passkey` (full session + `wrappedKeyPw`).
 
-**Face ID recovery:** `POST /recovery/passkey/options` → `POST /recovery/passkey/verify` (returns `wrappedKeyPasskey` and a
-10-minute recovery token) → `POST /recovery/complete` (new password; all sessions end; staff member and IT emailed).
+**Face ID step-up (SR-09):** signing in counts as a Face ID check for 5 minutes. After that, sensitive actions answer
+`403 STEP_UP_REQUIRED`: do `POST /account/step-up/options` → `POST /account/step-up/verify`, then retry. Needed for: adding or
+removing a device, changing the master password, every admin change, and approving recoveries.
+
+**Devices:** `GET /passkeys`, `PATCH /passkeys/:id` (rename), `DELETE /passkeys/:id` (never the last one). Adding one from a
+full session uses the same `/passkeys/register/*` calls.
+
+**Account:** `POST /account/password` (current proof + new material; other sessions end), `GET /account/sessions`,
+`DELETE /account/sessions/:id`, `GET /account/activity`.
+
+**Vault trash:** `DELETE /vault/items/:id` moves to the trash; `GET /vault/trash`, `POST /vault/items/:id/restore`,
+`DELETE /vault/trash/:id`. Items are wiped 30 days after deletion.
+
+**Recovery:**
+
+| Lost | Calls | Result |
+| --- | --- | --- |
+| Password only | `/recovery/passkey/options` → `/recovery/passkey/verify` → `/recovery/complete` | New password; every session ends |
+| A device, password known | `/recovery/device/start` (email link) → `/recovery/device/verify` (link + password proof) → `/passkeys/register/*` | New device registered |
+| Password and every device | `/recovery/full/start` → `/recovery/full/verify` (link + one-off RSA public key from the browser) → an admin approves → `/recovery/full/status` (returns the vault key encrypted to the one-off key) → `/recovery/full/complete` → `/passkeys/register/*` | New password and device; old devices removed |
+
+Every recovery, new device, removed device and password change emails the staff member a "This wasn't me" link
+(`POST /security/not-me`), which signs them out everywhere and tells IT. Recoveries are also copied to IT.
+
+**Admin:** `/admin/users` (list, details, disable/enable, role, unlock, sign out everywhere), `/admin/audit` (filter by person,
+event and dates), `/admin/settings` (allowed email domains, idle timeout, lockout rules; used live),
+`/admin/recoveries` (list, approve, reject; never your own).
 
 Every changing request needs the `x-csrf-token` header (token comes back from each sign-in step and `GET /auth/session`).
-Session cookie `gh_session` is HttpOnly, SameSite=Strict, Secure in production.
+Session cookie `gh_session` is HttpOnly, SameSite=Strict, Secure in production. Swagger lists every response shape and error code.
+
+## Recovery-key service (full recovery)
+
+A separate process, `dist/recovery-key-service/main.js`, holds the company recovery **private** key. The API never has it. It
+only re-encrypts a vault key from its company copy to a one-off public key made in the staff member's browser, and only when
+the API asks with `RECOVERY_SERVICE_TOKEN`. The API asks only after an admin approves (with Face ID, never for their own account).
+
+1. Once, on a trusted machine: `npm run recovery-key:generate -- ./secrets`. Back up `secrets/recovery-private.pem` offline
+   (for example, printed and in a safe). Losing it makes full recovery impossible; leaking it lets whoever has it, *together
+   with the database*, open vaults.
+2. API settings: `RECOVERY_PUBLIC_KEY_PEM` (contents of `recovery-public.pem`), `RECOVERY_SERVICE_URL`, `RECOVERY_SERVICE_TOKEN`.
+3. Service settings: `RECOVERY_PRIVATE_KEY_FILE`, `RECOVERY_SERVICE_TOKEN`, `RECOVERY_SERVICE_PORT` (4100),
+   `RECOVERY_SERVICE_HOST` (127.0.0.1). Never publish its port. In `docker-compose.yml` it sits on an internal-only network.
+
+Accounts created before the key was set up have no company copy and can't use full recovery. Ask them to change their
+password once the key exists so the browser can add it. (Frontend: send `wrappedKeyCompany` again on password change. This is a small follow-up.)
+
+## Docker
+
+```bash
+cp .env.docker.example .env.docker      # fill it in (for a local try-out: NODE_ENV=development, SMTP_HOST=mailpit)
+npm run recovery-key:generate -- ./secrets
+docker compose up -d --build
+```
+
+This starts PostgreSQL (published on `127.0.0.1:5433`, so it doesn't clash with another Postgres on 5432), a one-off
+`migrate` step, the API on port 3000, the recovery-key service (internal network only) and Mailpit (http://localhost:8025).
+
+## Backups
+
+Daily, encrypted with AES-256 (`openssl`, PBKDF2 with 200,000 iterations), kept 30 days in `backups/`:
+
+- Windows: `$env:BACKUP_PASSPHRASE='…'; .\scripts\backup.ps1`. To schedule it, see the comment at the top of the script.
+- Linux/macOS: `BACKUP_PASSPHRASE=… ./scripts/backup.sh` (cron line in the script).
+
+Keep the passphrase in a password manager, not next to the backups. To restore into an empty database:
+
+```bash
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BACKUP_PASSPHRASE -in backups/gatehouse-….sql.gz.enc \
+  | gunzip | docker compose exec -T db psql -U gatehouse -d gatehouse
+```
+
+Back up `secrets/recovery-private.pem` separately and offline. The database backups don't include it, and shouldn't.
+
+## CI
+
+`.github/workflows/ci.yml` runs on every push and pull request: typecheck, build, `npm audit` (production packages, high and
+above), the full test suite against PostgreSQL 16, and a Docker build.
 
 ## Lockout rules
 
@@ -129,11 +209,13 @@ Session cookie `gh_session` is HttpOnly, SameSite=Strict, Secure in production.
 
 ## Changes from the scope doc
 
+- TypeORM instead of Prisma (the scope allows either).
 - `POST /auth/passkey/options` added: the passkey step needs its own challenge.
 - `/passkeys/register/*` is **not** open to a password-only (partial) session, unlike the scope table: that would let anyone
-  with just the password register their own second factor. It's allowed right after sign-up (enrol session) and from a
-  full session.
-- A `challenge` table was added for single-use WebAuthn challenges; `recovery_request` holds the hashed recovery token.
-- `DELETE /vault/items/:id` keeps an empty tombstone so other devices learn about the deletion; trash is GH-14.
-- Admin changes don't need a fresh Face ID check yet (step-up is GH-12/GH-19).
-- TypeORM instead of Prisma (the scope allows either).
+  with just the password register their own second factor. It's allowed right after sign-up or lost-device recovery (enrol
+  session), and from a full session with a fresh Face ID check.
+- Extra tables and columns: `challenge` (single-use WebAuthn challenges), `mail_send` (email cooldowns), recovery counters on
+  `user`, `step_up_at` on `session`, `purged_at` on `vault_item`, and approval fields on `recovery_request`.
+- Full recovery is approved by one admin (decided 27 Nov). The approving admin never sees the vault key.
+- Face ID recovery has its own lockout counter, so wrong passwords can't block it (decided 27 Nov).
+- Argon2id stays on the server, with a concurrency cap (decided 27 Nov).

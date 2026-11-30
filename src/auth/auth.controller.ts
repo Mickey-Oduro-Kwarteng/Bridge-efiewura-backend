@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Post, Req, Res } from '@nestjs/common';
 import { APP_CONFIG, AppConfig } from '../config/app-config';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Request, Response } from 'express';
@@ -15,6 +15,7 @@ import { ResolvedSession, SessionsService } from '../common/sessions.service';
 import { clientIp, normaliseEmail } from '../common/util';
 import { WebAuthnService } from '../common/webauthn.service';
 import { Passkey, User } from '../entities';
+import { ApiErrors, NextStepDto, PreloginDto, SessionInfoDto, SignInDto } from '../common/api-docs';
 
 /**
  * Two-step sign-in (SR-02): password first, then passkey. A correct password only ever
@@ -38,6 +39,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @ApiOperation({ summary: 'Get the salt and Argon2id settings to derive the password proof' })
+  @ApiResponse({ status: 200, type: PreloginDto })
   async prelogin(@Body() dto: EmailDto) {
     const email = normaliseEmail(dto.email);
     const user = await this.users.findOne({ where: { email } });
@@ -50,6 +52,8 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @ApiOperation({ summary: 'Sign-in step 1 (US-05): password proof; returns a partial session' })
+  @ApiResponse({ status: 200, type: NextStepDto })
+  @ApiErrors('INVALID_CREDENTIALS', 'ACCOUNT_LOCKED', 'TOO_MANY_ATTEMPTS', 'BUSY', 'BAD_PROOF')
   async password(@Body() dto: PasswordSignInDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     // SC1: refuse cheaply when the Argon2 queue is full: before any database work or lockout attempt.
     this.passwords.assertCapacity();
@@ -93,6 +97,8 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @RequireSession('partial')
   @ApiOperation({ summary: 'Sign-in step 2 (US-06): verify Face ID; returns a full session and the wrapped vault key' })
+  @ApiResponse({ status: 200, type: SignInDto })
+  @ApiErrors('PASSKEY_FAILED', 'ACCOUNT_LOCKED', 'TOO_MANY_ATTEMPTS')
   async passkey(@Body() dto: WebAuthnResponseDto, @Auth() auth: ResolvedSession, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const ip = clientIp(req);
     const user = auth.user;
@@ -122,7 +128,7 @@ export class AuthController {
     await this.passkeys.update({ id: passkey.id }, { signCount: String(valid.newCounter), lastUsedAt: new Date() });
     await this.lockout.reset('signin', user.id);
     await this.users.update({ id: user.id }, { lastLoginAt: new Date() });
-    const { csrfToken } = await this.sessions.replace(auth.session, 'full', req, res);
+    const { csrfToken } = await this.sessions.replace(auth.session, 'full', req, res, { stepUp: true });
     await this.audit.log('signin.completed', { userId: user.id, ip, detail: { device: passkey.deviceName } });
     return {
       csrfToken,
@@ -134,6 +140,7 @@ export class AuthController {
   @Get('session')
   @RequireSession('partial', 'enrol', 'full')
   @ApiOperation({ summary: 'Current session (stage, CSRF token, user)' })
+  @ApiResponse({ status: 200, type: SessionInfoDto })
   session(@Auth() auth: ResolvedSession) {
     const { user, session } = auth;
     return {

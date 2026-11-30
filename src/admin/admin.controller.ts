@@ -1,20 +1,21 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query, Req } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Request } from 'express';
 import { Brackets, Repository } from 'typeorm';
 import { AuditService } from '../common/audit.service';
-import { Auth, RequireAdmin } from '../common/auth.guard';
+import { Auth, RequireAdmin, RequireStepUp } from '../common/auth.guard';
 import { AdminUserPatchDto, AdminUsersQuery } from '../common/dto';
 import { AppError } from '../common/errors';
 import { ResolvedSession, SessionsService } from '../common/sessions.service';
 import { clientIp } from '../common/util';
 import { Passkey, User } from '../entities';
+import { AdminUserDto, AdminUserListDto, ApiErrors } from '../common/api-docs';
 
 /**
  * Admin controls (US-26 to US-28). SR-05: nothing here selects or returns vault data,
  * wrapped keys, auth hashes or salts. Responses are built field by field.
- * Follow-up (GH-12/GH-19): a fresh Face ID check (step-up) before each change.
+ * Every change needs a fresh Face ID check in the last 5 minutes (SR-09, GH-19).
  */
 @ApiTags('Admin')
 @Controller('admin/users')
@@ -29,6 +30,7 @@ export class AdminController {
 
   @Get()
   @ApiOperation({ summary: 'List staff; search by name or email, filter by status' })
+  @ApiResponse({ status: 200, type: AdminUserListDto })
   async list(@Query() query: AdminUsersQuery) {
     const page = query.page ?? 1;
     const pageSize = Math.min(query.pageSize ?? 25, 100);
@@ -70,6 +72,8 @@ export class AdminController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Staff details: devices, sessions, lockout' })
+  @ApiResponse({ status: 200, type: AdminUserDto })
+  @ApiErrors('NOT_FOUND')
   async details(@Param('id', ParseUUIDPipe) id: string) {
     const user = await this.find(id);
     const devices = await this.passkeys.find({
@@ -86,7 +90,10 @@ export class AdminController {
   }
 
   @Patch(':id')
+  @RequireStepUp()
   @ApiOperation({ summary: 'Disable, enable or change role (US-27). Disabling signs them out everywhere at once (SR-15)' })
+  @ApiResponse({ status: 200, type: AdminUserDto })
+  @ApiErrors('NOT_FOUND', 'SELF_CHANGE', 'NOTHING_TO_CHANGE')
   async patch(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AdminUserPatchDto, @Auth() auth: ResolvedSession, @Req() req: Request) {
     if (dto.active === undefined && dto.role === undefined) {
       throw new AppError(HttpStatus.BAD_REQUEST, 'NOTHING_TO_CHANGE', 'Send active and/or role.');
@@ -115,8 +122,11 @@ export class AdminController {
   }
 
   @Post(':id/unlock')
+  @RequireStepUp()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Clear a lockout (US-28)' })
+  @ApiResponse({ status: 200, type: AdminUserDto })
+  @ApiErrors('NOT_FOUND')
   async unlock(@Param('id', ParseUUIDPipe) id: string, @Auth() auth: ResolvedSession, @Req() req: Request) {
     await this.find(id);
     await this.users.update({ id }, { failedAttempts: 0, lockedUntil: null });
@@ -125,8 +135,10 @@ export class AdminController {
   }
 
   @Post(':id/sessions/revoke')
+  @RequireStepUp()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Sign someone out everywhere (US-28)' })
+  @ApiErrors('NOT_FOUND')
   async revoke(@Param('id', ParseUUIDPipe) id: string, @Auth() auth: ResolvedSession, @Req() req: Request) {
     await this.find(id);
     const ended = await this.sessions.endAll(id);

@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { APP_CONFIG, AppConfig } from '../config/app-config';
 import { User } from '../entities';
 import { AuditService } from './audit.service';
+import { SettingsService } from './settings.service';
 import { AppError, accountLocked } from './errors';
 import { HttpStatus } from '@nestjs/common';
 import { minutesFromNow } from './util';
@@ -44,15 +45,19 @@ export class LockoutService {
     @InjectRepository(User) private readonly users: Repository<User>,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly audit: AuditService,
+    private readonly settings: SettingsService,
   ) {}
 
-  private rules(kind: LockoutKind) {
-    return kind === 'signin' ? this.config.lockout : this.config.recoveryLockout;
+  /** Sign-in rules come from admin settings (US-30); recovery keeps its fixed rules. */
+  private async rules(kind: LockoutKind) {
+    if (kind === 'recovery') return this.config.recoveryLockout;
+    const s = await this.settings.current();
+    return { maxAttempts: s.lockoutMaxAttempts, minutes: s.lockoutMinutes };
   }
 
   /** Reserves one attempt. Throws ACCOUNT_LOCKED when locked or when the window is used up. */
   async reserve(kind: LockoutKind, userId: string | null, email: string): Promise<AttemptTicket> {
-    const { maxAttempts, minutes } = this.rules(kind);
+    const { maxAttempts, minutes } = await this.rules(kind);
     if (!userId) {
       const key = `${kind}:${email}`;
       const now = Date.now();
@@ -86,7 +91,7 @@ export class LockoutService {
 
   /** The reserved attempt failed. Returns the lock end time if this failure locked the account. */
   async failed(ticket: AttemptTicket, userId: string | null, email: string, ip: string | null): Promise<Date | null> {
-    const { maxAttempts, minutes } = this.rules(ticket.kind);
+    const { maxAttempts, minutes } = await this.rules(ticket.kind);
     if (ticket.attempt < maxAttempts) return null;
     if (!userId) {
       const p = this.phantom.get(`${ticket.kind}:${email}`);
@@ -126,7 +131,7 @@ export class LockoutService {
 
   private async lockedUntil(kind: LockoutKind, userId: string): Promise<Date> {
     const rows = await this.query(`SELECT ${COLUMNS[kind].until} AS until FROM "user" WHERE id = $1`, [userId]);
-    return rows[0]?.until ? new Date(rows[0].until as string) : minutesFromNow(this.rules(kind).minutes);
+    return rows[0]?.until ? new Date(rows[0].until as string) : minutesFromNow((await this.rules(kind)).minutes);
   }
 
   /** TypeORM returns [rows, count] for UPDATE … RETURNING and plain rows for SELECT. */

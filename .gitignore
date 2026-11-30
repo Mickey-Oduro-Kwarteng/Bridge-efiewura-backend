@@ -3,3 +3,6 @@ dist/
 .env
 var/
 coverage/
+backups/
+secrets/
+.env.docker

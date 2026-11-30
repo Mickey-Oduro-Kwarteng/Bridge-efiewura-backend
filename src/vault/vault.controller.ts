@@ -1,13 +1,14 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Inject, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, IsNull, MoreThan, Repository } from 'typeorm';
+import { DataSource, EntityManager, IsNull, MoreThan, Not, Repository } from 'typeorm';
 import { Auth, RequireSession } from '../common/auth.guard';
 import { VaultItemCreateDto, VaultItemUpdateDto, VaultListQuery } from '../common/dto';
 import { AppError } from '../common/errors';
 import { ResolvedSession } from '../common/sessions.service';
 import { APP_CONFIG, AppConfig } from '../config/app-config';
 import { User, VaultItem } from '../entities';
+import { ApiErrors, TrashItemDto, VaultItemDto, VaultListDto } from '../common/api-docs';
 
 /**
  * SR-04/SR-05: the server stores and returns only ciphertext made in the browser.
@@ -25,6 +26,7 @@ export class VaultController {
 
   @Get('items')
   @ApiOperation({ summary: 'List my items, or the changes since a revision (including deletions)' })
+  @ApiResponse({ status: 200, type: VaultListDto })
   async list(@Query() query: VaultListQuery, @Auth() auth: ResolvedSession) {
     const userId = auth.user.id;
     const where = query.since !== undefined
@@ -39,6 +41,8 @@ export class VaultController {
 
   @Get('items/:id')
   @ApiOperation({ summary: 'One item' })
+  @ApiResponse({ status: 200, type: VaultItemDto })
+  @ApiErrors('NOT_FOUND')
   async get(@Param('id', ParseUUIDPipe) id: string, @Auth() auth: ResolvedSession) {
     return toDto(await this.mine(this.items.manager, id, auth.user.id));
   }
@@ -46,6 +50,8 @@ export class VaultController {
   @Post('items')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'Add an item (US-10)' })
+  @ApiResponse({ status: 201, type: VaultItemDto })
+  @ApiErrors('VAULT_FULL')
   async create(@Body() dto: VaultItemCreateDto, @Auth() auth: ResolvedSession) {
     return this.dataSource.transaction(async (tx) => {
       const revision = await this.bump(tx, auth.user.id); // also locks the user row, so the quota check can't race
@@ -57,6 +63,8 @@ export class VaultController {
 
   @Put('items/:id')
   @ApiOperation({ summary: 'Update an item (US-12); 409 if it changed elsewhere first' })
+  @ApiResponse({ status: 200, type: VaultItemDto })
+  @ApiErrors('VAULT_CONFLICT', 'NOT_FOUND', 'VAULT_FULL')
   async update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: VaultItemUpdateDto, @Auth() auth: ResolvedSession) {
     return this.dataSource.transaction(async (tx) => {
       const item = await this.mine(tx, id, auth.user.id, true);
@@ -74,16 +82,56 @@ export class VaultController {
 
   @Delete('items/:id')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Delete an item. In the build this is a plain delete; trash is a follow-up (GH-14)' })
+  @ApiOperation({ summary: 'US-13: move an item to the trash. It can be restored for 30 days' })
+  @ApiErrors('NOT_FOUND')
   async remove(@Param('id', ParseUUIDPipe) id: string, @Auth() auth: ResolvedSession) {
     return this.dataSource.transaction(async (tx) => {
       const item = await this.mine(tx, id, auth.user.id, true);
-      // Keep a tombstone (no content) so other devices learn about the deletion when they sync.
-      item.encryptedData = '';
       item.deletedAt = new Date();
       item.revision = await this.bump(tx, auth.user.id);
       await tx.save(item);
-      return { id: item.id, revision: item.revision, deleted: true };
+      return { id: item.id, revision: item.revision, deleted: true, purgeAfter: purgeDate(item.deletedAt) };
+    });
+  }
+
+  @Get('trash')
+  @ApiOperation({ summary: 'US-13: items in the trash, with the date each will be deleted for good' })
+  @ApiResponse({ status: 200, type: [TrashItemDto] })
+  async trash(@Auth() auth: ResolvedSession) {
+    const rows = await this.items.find({
+      where: { userId: auth.user.id, deletedAt: Not(IsNull()), purgedAt: IsNull() },
+      order: { deletedAt: 'DESC' },
+    });
+    return rows.map((i) => ({ id: i.id, encryptedData: i.encryptedData, revision: i.revision, deletedAt: i.deletedAt, purgeAfter: purgeDate(i.deletedAt!) }));
+  }
+
+  @Post('items/:id/restore')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'US-13: restore an item from the trash' })
+  @ApiResponse({ status: 200, type: VaultItemDto })
+  @ApiErrors('NOT_FOUND', 'VAULT_FULL')
+  async restore(@Param('id', ParseUUIDPipe) id: string, @Auth() auth: ResolvedSession) {
+    return this.dataSource.transaction(async (tx) => {
+      const item = await this.trashed(tx, id, auth.user.id);
+      item.revision = await this.bump(tx, auth.user.id);
+      await this.assertQuota(tx, auth.user.id, 1, item.encryptedData.length);
+      item.deletedAt = null;
+      return toDto(await tx.save(item));
+    });
+  }
+
+  @Delete('trash/:id')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'US-13: delete an item from the trash for good' })
+  @ApiErrors('NOT_FOUND')
+  async purge(@Param('id', ParseUUIDPipe) id: string, @Auth() auth: ResolvedSession) {
+    return this.dataSource.transaction(async (tx) => {
+      const item = await this.trashed(tx, id, auth.user.id);
+      item.encryptedData = '';
+      item.purgedAt = new Date();
+      item.revision = await this.bump(tx, auth.user.id);
+      await tx.save(item);
+      return { id: item.id, revision: item.revision, purged: true };
     });
   }
 
@@ -94,6 +142,15 @@ export class VaultController {
     });
     // Someone else's item answers exactly like a missing one.
     if (!item) throw new AppError(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'Item not found.');
+    return item;
+  }
+
+  private async trashed(em: EntityManager, id: string, userId: string): Promise<VaultItem> {
+    const item = await em.findOne(VaultItem, {
+      where: { id, userId, deletedAt: Not(IsNull()), purgedAt: IsNull() },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!item) throw new AppError(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'Item not found in the trash.');
     return item;
   }
 
@@ -119,6 +176,9 @@ export class VaultController {
     return (raw[0]?.[0] ?? raw[0]).vault_revision;
   }
 }
+
+export const TRASH_DAYS = 30;
+const purgeDate = (deletedAt: Date) => new Date(deletedAt.getTime() + TRASH_DAYS * 24 * 3600_000);
 
 function toDto(i: VaultItem) {
   return {

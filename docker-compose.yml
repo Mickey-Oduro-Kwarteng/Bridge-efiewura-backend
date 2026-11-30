@@ -1,0 +1,90 @@
+# Bridge Gatehouse: API + PostgreSQL + recovery-key service + Mailpit (local test inbox).
+#
+#   1. copy .env.docker.example to .env.docker and fill it in
+#   2. npm run recovery-key:generate -- ./secrets      (once: makes the company recovery key pair)
+#   3. docker compose up -d --build
+#
+# API: http://localhost:3000/api/v1   Mailpit inbox: http://localhost:8025
+# Postgres is published on 5433 so it doesn't clash with another Postgres on 5432.
+
+name: gatehouse
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gatehouse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gatehouse}
+      POSTGRES_DB: gatehouse
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gatehouse -d gatehouse"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Runs migrations once per release, before the API starts (O2).
+  migrate:
+    build: .
+    image: gatehouse-api
+    command: ["node", "node_modules/typeorm/cli.js", "migration:run", "-d", "dist/data-source.js"]
+    env_file: .env.docker
+    environment:
+      DATABASE_URL: postgresql://gatehouse:${POSTGRES_PASSWORD:-gatehouse}@db:5432/gatehouse
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    image: gatehouse-api
+    restart: unless-stopped
+    env_file: .env.docker
+    environment:
+      DATABASE_URL: postgresql://gatehouse:${POSTGRES_PASSWORD:-gatehouse}@db:5432/gatehouse
+      RECOVERY_SERVICE_URL: http://recovery-key-service:4100
+    ports:
+      - "3000:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      recovery-key-service:
+        condition: service_started
+    networks: [default, internal]
+
+  # Holds the company recovery PRIVATE key. Only on the internal network, no published port (SR-12).
+  recovery-key-service:
+    image: gatehouse-api
+    restart: unless-stopped
+    command: ["node", "dist/recovery-key-service/main.js"]
+    env_file: .env.docker # reads RECOVERY_SERVICE_TOKEN; ignores the rest
+    environment:
+      RECOVERY_PRIVATE_KEY_FILE: /run/secrets/recovery_private_key
+      RECOVERY_SERVICE_HOST: 0.0.0.0
+      RECOVERY_SERVICE_PORT: "4100"
+    secrets: [recovery_private_key]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [internal]
+
+  mailpit:
+    image: axllent/mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+
+networks:
+  internal:
+    internal: true
+
+secrets:
+  recovery_private_key:
+    file: ./secrets/recovery-private.pem
+
+volumes:
+  pgdata:

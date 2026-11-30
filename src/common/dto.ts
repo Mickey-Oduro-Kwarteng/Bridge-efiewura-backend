@@ -1,7 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
+  IsDateString,
+  IsUUID,
+  Max,
   IsEmail,
   IsIn,
   IsInt,
@@ -98,4 +104,51 @@ export class AdminUsersQuery {
 export class AdminUserPatchDto {
   @ApiPropertyOptional() @IsOptional() @IsBoolean() active?: boolean;
   @ApiPropertyOptional({ enum: ['staff', 'admin'] }) @IsOptional() @IsIn(['staff', 'admin']) role?: 'staff' | 'admin';
+}
+
+export class PasskeyRenameDto {
+  @ApiProperty({ example: "Ama's MacBook" }) @IsString() @Length(1, 60) deviceName!: string;
+}
+
+/** US-20: change the master password. The browser proves the current one and sends the new material. */
+export class ChangePasswordDto extends PasswordSetupDto {
+  @ApiProperty({ description: 'Proof derived from the CURRENT master password' }) @IsString() @Matches(B64) @Length(44, 44) currentAuthProof!: string;
+}
+
+export class PageQuery {
+  @ApiPropertyOptional({ default: 1 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
+  @ApiPropertyOptional({ default: 50 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) pageSize?: number;
+}
+
+/** US-23: lost device, password still known. */
+export class DeviceRecoveryVerifyDto extends TokenDto {
+  @ApiProperty() @IsString() @Matches(B64) @Length(44, 44) authProof!: string;
+}
+
+/** US-24: full recovery. The browser makes a one-off RSA-OAEP key pair and keeps the private half. */
+export class FullRecoveryVerifyDto extends TokenDto {
+  @ApiProperty({ description: 'base64 SPKI of a fresh RSA-OAEP (SHA-256, 2048+ bit) public key made in the browser' })
+  @IsString() @Matches(B64) @Length(300, 2000) recipientPublicKey!: string;
+}
+
+export class RecoveryTokenDto {
+  @ApiProperty() @IsString() @Length(20, 200) recoveryToken!: string;
+}
+
+export class AdminRecoveryDecisionDto {
+  @ApiPropertyOptional({ description: 'Why (shown to the staff member on rejection)' }) @IsOptional() @IsString() @MaxLength(300) reason?: string;
+}
+
+export class AdminAuditQuery extends PageQuery {
+  @ApiPropertyOptional() @IsOptional() @IsUUID() userId?: string;
+  @ApiPropertyOptional({ example: 'signin.password_failed' }) @IsOptional() @IsString() @MaxLength(60) event?: string;
+  @ApiPropertyOptional({ example: '2026-11-01' }) @IsOptional() @IsDateString() from?: string;
+  @ApiPropertyOptional({ example: '2026-11-30' }) @IsOptional() @IsDateString() to?: string;
+}
+
+export class SettingsDto {
+  @ApiPropertyOptional({ example: ['thebridge.com'] }) @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(10) @IsString({ each: true }) @Matches(/^[a-z0-9.-]+\.[a-z]{2,}$/, { each: true }) allowedEmailDomains?: string[];
+  @ApiPropertyOptional({ example: 10 }) @IsOptional() @IsInt() @Min(1) @Max(60) idleTimeoutMinutes?: number;
+  @ApiPropertyOptional({ example: 5 }) @IsOptional() @IsInt() @Min(3) @Max(10) lockoutMaxAttempts?: number;
+  @ApiPropertyOptional({ example: 15 }) @IsOptional() @IsInt() @Min(5) @Max(60) lockoutMinutes?: number;
 }

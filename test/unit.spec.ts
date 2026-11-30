@@ -2,7 +2,7 @@
 import { loadConfig } from '../src/config/app-config';
 import { Limiter, LimiterFullError } from '../src/common/limiter';
 
-const base = { DATABASE_URL: 'postgresql://x', SERVER_SECRET: 's'.repeat(40) };
+const base = { DATABASE_URL: 'postgresql://x', SERVER_SECRET: 's'.repeat(40), SMTP_HOST: 'smtp.example' };
 
 describe('configuration (S1, S2, O2)', () => {
   it('refuses to start without NODE_ENV instead of falling back to development', () => {
@@ -22,6 +22,12 @@ describe('configuration (S1, S2, O2)', () => {
     expect(c.swagger).toBe(false);
     expect(c.runMigrationsOnBoot).toBe(false);
     expect(() => loadConfig({ ...base, NODE_ENV: 'production', WEB_ORIGIN: 'http://g.example' })).toThrow(/https/);
+  });
+
+  it('refuses production without a real email service (security alerts must arrive)', () => {
+    const { SMTP_HOST: _omit, ...noMail } = base;
+    expect(() => loadConfig({ ...noMail, NODE_ENV: 'production', WEB_ORIGIN: 'https://g.example' })).toThrow(/RESEND_API_KEY or SMTP_HOST/);
+    expect(loadConfig({ ...noMail, NODE_ENV: 'production', WEB_ORIGIN: 'https://g.example', RESEND_API_KEY: 're_x' }).resendApiKey).toBe('re_x');
   });
 
   it('ignores X-Forwarded-For unless TRUST_PROXY names the proxies', () => {

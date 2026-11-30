@@ -4,6 +4,7 @@ import type { Request, Response } from 'express';
 import { In, LessThan, Repository } from 'typeorm';
 import { APP_CONFIG, AppConfig } from '../config/app-config';
 import { Session, SessionStage, User } from '../entities';
+import { SettingsService } from './settings.service';
 import { clientIp, minutesFromNow, randomToken, sha256, userAgent } from './util';
 
 export const SESSION_COOKIE = 'gh_session';
@@ -19,6 +20,7 @@ export class SessionsService {
     @InjectRepository(Session) private readonly sessions: Repository<Session>,
     @InjectRepository(User) private readonly users: Repository<User>,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly settings: SettingsService,
   ) {}
 
   private expiryFor(stage: SessionStage): Date {
@@ -28,7 +30,11 @@ export class SessionsService {
   }
 
   /** Creates a session, sets the cookie and returns the CSRF token for the browser. */
-  async start(userId: string, stage: SessionStage, req: Request, res: Response): Promise<{ session: Session; csrfToken: string }> {
+  /**
+   * Creates a session, sets the cookie and returns the CSRF token for the browser.
+   * `stepUp: true` when Face ID was checked to get here, so the next 5 minutes count as a fresh check (SR-09).
+   */
+  async start(userId: string, stage: SessionStage, req: Request, res: Response, opts: { stepUp?: boolean } = {}): Promise<{ session: Session; csrfToken: string }> {
     const token = randomToken();
     const csrfToken = randomToken();
     const session = await this.sessions.save(
@@ -40,6 +46,7 @@ export class SessionsService {
         ip: clientIp(req),
         userAgent: userAgent(req),
         lastSeenAt: new Date(),
+        stepUpAt: opts.stepUp ? new Date() : null,
         expiresAt: this.expiryFor(stage),
       }),
     );
@@ -48,9 +55,28 @@ export class SessionsService {
   }
 
   /** Ends the old session and starts a new one at a new stage (new token, so no fixation). */
-  async replace(old: Session, stage: SessionStage, req: Request, res: Response) {
+  async replace(old: Session, stage: SessionStage, req: Request, res: Response, opts: { stepUp?: boolean } = {}) {
     await this.sessions.delete({ id: old.id });
-    return this.start(old.userId, stage, req, res);
+    return this.start(old.userId, stage, req, res, opts);
+  }
+
+  async markStepUp(sessionId: string) {
+    await this.sessions.update({ id: sessionId }, { stepUpAt: new Date() });
+  }
+
+  async listForUser(userId: string) {
+    return this.sessions.find({ where: { userId, stage: 'full' }, order: { lastSeenAt: 'DESC' } });
+  }
+
+  /** Ends every session for the user except one (e.g. after a password change). */
+  async endAllExcept(userId: string, keepSessionId: string): Promise<number> {
+    const result = await this.sessions.createQueryBuilder().delete().where('user_id = :userId AND id <> :keep', { userId, keep: keepSessionId }).execute();
+    return result.affected ?? 0;
+  }
+
+  async endOne(userId: string, sessionId: string): Promise<boolean> {
+    const result = await this.sessions.delete({ id: sessionId, userId });
+    return !!result.affected;
   }
 
   async resolve(token: string | undefined): Promise<ResolvedSession | null> {
@@ -58,7 +84,7 @@ export class SessionsService {
     const session = await this.sessions.findOne({ where: { tokenHash: sha256(token) }, relations: { user: true } });
     if (!session) return null;
     const now = Date.now();
-    const idleLimit = this.config.idleTimeoutMinutes * 60_000;
+    const idleLimit = (await this.settings.current()).idleTimeoutMinutes * 60_000;
     const expired = session.expiresAt.getTime() < now;
     const idle = session.stage === 'full' && now - session.lastSeenAt.getTime() > idleLimit;
     if (expired || idle || !session.user.active) {

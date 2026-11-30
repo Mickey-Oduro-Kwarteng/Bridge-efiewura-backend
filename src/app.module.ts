@@ -8,33 +8,41 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import { LessThan, Repository } from 'typeorm';
 import { AccountController } from './account/account.controller';
+import { AdminAuditController } from './admin/admin-audit.controller';
+import { AdminRecoveriesController } from './admin/admin-recoveries.controller';
 import { AdminController } from './admin/admin.controller';
 import { AuthController } from './auth/auth.controller';
+import { AlertsService } from './common/alerts.service';
 import { AuditService } from './common/audit.service';
 import { SessionGuard } from './common/auth.guard';
 import { LockoutService } from './common/lockout.service';
 import { MailService } from './common/mail.service';
 import { PasswordService } from './common/password.service';
 import { SessionsService } from './common/sessions.service';
+import { RecoveryKeyClient } from './common/recovery-key.client';
+import { SettingsService } from './common/settings.service';
 import { WebAuthnService } from './common/webauthn.service';
 import { APP_CONFIG, AppConfig } from './config/app-config';
-import { EmailToken, ENTITIES } from './entities';
+import { EmailToken, ENTITIES, VaultItem } from './entities';
 import { MIGRATIONS } from './migrations';
 import { PasskeysController } from './passkeys/passkeys.controller';
+import { FullRecoveryController } from './recovery/full-recovery.controller';
 import { RecoveryController } from './recovery/recovery.controller';
+import { SecurityController } from './security/security.controller';
 import { SignupController } from './signup/signup.controller';
 import { SystemController } from './system/system.controller';
-import { VaultController } from './vault/vault.controller';
+import { TRASH_DAYS, VaultController } from './vault/vault.controller';
 
 /** Clears expired sessions, challenges and email links every 10 minutes. */
 @Injectable()
-class Housekeeping implements OnModuleInit, OnModuleDestroy {
+export class Housekeeping implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('Housekeeping');
   private timer?: NodeJS.Timeout;
   constructor(
     private readonly sessions: SessionsService,
     private readonly webauthn: WebAuthnService,
     @InjectRepository(EmailToken) private readonly tokens: Repository<EmailToken>,
+    @InjectRepository(VaultItem) private readonly items: Repository<VaultItem>,
   ) {}
   onModuleInit() {
     this.timer = setInterval(
@@ -46,10 +54,18 @@ class Housekeeping implements OnModuleInit, OnModuleDestroy {
   onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
   }
+  /** Public so tests (and an ops script) can run it on demand. */
   async run() {
     await this.sessions.purgeExpired();
     await this.webauthn.purgeExpired();
     await this.tokens.delete({ expiresAt: LessThan(new Date(Date.now() - 24 * 3600_000)) });
+    // US-13: wipe items that have been in the trash for 30 days (the row stays as a sync tombstone).
+    await this.items
+      .createQueryBuilder()
+      .update()
+      .set({ encryptedData: '', purgedAt: () => 'now()' })
+      .where('deleted_at < :cutoff AND purged_at IS NULL', { cutoff: new Date(Date.now() - TRASH_DAYS * 24 * 3600_000) })
+      .execute();
   }
 }
 
@@ -111,6 +127,10 @@ export class AppModule {
         AccountController,
         RecoveryController,
         AdminController,
+        SecurityController,
+        AdminAuditController,
+        AdminRecoveriesController,
+        FullRecoveryController,
       ],
       providers: [
         { provide: APP_CONFIG, useValue: config },
@@ -124,6 +144,9 @@ export class AppModule {
         PasswordService,
         LockoutService,
         WebAuthnService,
+        AlertsService,
+        SettingsService,
+        RecoveryKeyClient,
         Housekeeping,
       ],
     };

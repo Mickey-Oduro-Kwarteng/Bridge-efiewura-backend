@@ -1,5 +1,5 @@
 import { Body, Controller, HttpCode, HttpStatus, Inject, Post, Req, Res } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Request, Response } from 'express';
@@ -10,9 +10,11 @@ import { AppError } from '../common/errors';
 import { MailService } from '../common/mail.service';
 import { PasswordService } from '../common/password.service';
 import { SessionsService } from '../common/sessions.service';
+import { SettingsService } from '../common/settings.service';
 import { clientIp, maskEmail, minutesFromNow, normaliseEmail, randomToken, sha256 } from '../common/util';
 import { APP_CONFIG, AppConfig } from '../config/app-config';
 import { EmailToken, User } from '../entities';
+import { ApiErrors, MessageDto, NextStepDto } from '../common/api-docs';
 
 const SAME_RESPONSE = { message: "If this email can be used, we've sent a confirmation link. It expires in 15 minutes." };
 
@@ -29,15 +31,18 @@ export class SignupController {
     private readonly sessions: SessionsService,
     private readonly audit: AuditService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly settings: SettingsService,
   ) {}
 
   @Post('start')
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({ summary: 'US-01: start sign-up and email a confirm link (TheBridge emails only)' })
+  @ApiResponse({ status: 202, type: MessageDto })
+  @ApiErrors('EMAIL_DOMAIN')
   async start(@Body() dto: SignupStartDto, @Req() req: Request) {
     const email = normaliseEmail(dto.email);
     const domain = email.split('@')[1];
-    if (!this.config.allowedDomains.includes(domain)) {
+    if (!(await this.settings.current()).allowedEmailDomains.includes(domain)) {
       throw new AppError(HttpStatus.BAD_REQUEST, 'EMAIL_DOMAIN', 'Use your TheBridge work email address.');
     }
     // S5: cooldown per address, so nobody can flood a colleague's inbox. Same response either way.
@@ -79,6 +84,7 @@ export class SignupController {
   @Post('verify')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'US-02: check a confirm link before the password step' })
+  @ApiErrors('LINK_INVALID', 'LINK_EXPIRED')
   async verify(@Body() dto: TokenDto) {
     const row = await this.findUsable(dto.token);
     return { email: row.email, name: row.name, kdfParams: this.config.kdfDefaults };
@@ -87,8 +93,14 @@ export class SignupController {
   @Post('complete')
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: 'US-03: create the account; returns an enrolment session for Face ID set-up' })
+  @ApiResponse({ status: 201, type: NextStepDto })
+  @ApiErrors('LINK_INVALID', 'LINK_EXPIRED', 'LINK_USED', 'ACCOUNT_EXISTS', 'KDF_PARAMS', 'BAD_PROOF', 'COMPANY_COPY_REQUIRED', 'BUSY')
   async complete(@Body() dto: SignupCompleteDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const kdfParams = this.passwords.assertKdfParams(dto.kdfParams);
+    // SR-12: when a company recovery key is set up, every vault must have a company copy.
+    if (this.config.recoveryPublicKeyPem && !dto.wrappedKeyCompany) {
+      throw new AppError(HttpStatus.BAD_REQUEST, 'COMPANY_COPY_REQUIRED', 'Encrypt the vault key to the company recovery key from /config and send it as wrappedKeyCompany.');
+    }
     const authHash = await this.passwords.hashProof(dto.authProof);
     const row = await this.findUsable(dto.token);
 
