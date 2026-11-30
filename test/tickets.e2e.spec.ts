@@ -64,6 +64,18 @@ describe('GH-12 devices and Face ID step-up', () => {
   });
 });
 
+describe('GH-07 my profile', () => {
+  it('returns my details and devices, and nothing secret', async () => {
+    const s = await h.signUp('Profile');
+    const res = await s.agent.get(api('/account')).expect(200);
+    expect(res.body).toMatchObject({ email: s.email, name: 'Profile', role: 'staff', needsCompanyCopy: false });
+    expect(res.body.devices).toEqual([expect.objectContaining({ deviceName: "Profile's iPhone" })]);
+    const text = JSON.stringify(res.body);
+    for (const secret of ['authHash', 'auth_hash', 'salt', 'wrappedKey', 'encryptedData', 'publicKey', 'credentialId']) expect(text).not.toContain(secret);
+    await h.http().get(api('/account')).expect(401);
+  });
+});
+
 describe('GH-13 change master password and sessions', () => {
   it('changes the password with the current one + Face ID, ends other sessions, keeps the vault', async () => {
     const s = await h.signUp('Pass');
@@ -85,6 +97,32 @@ describe('GH-13 change master password and sessions', () => {
     const list = await back.agent.get(api('/vault/items')).expect(200);
     expect(open(back.vaultKey, list.body.items[0].encryptedData).toString()).toBe('keep me');
     expect(h.mail.sent.some((m) => m.to === s.email && /password was changed/.test(m.subject))).toBe(true);
+  });
+
+  it('lets an older account add its missing company recovery copy on a password change (GH-16)', async () => {
+    const s = await h.signUp('Older');
+    await h.db.query(`UPDATE "user" SET wrapped_key_company = NULL WHERE email = $1`, [s.email]);
+    expect((await s.agent.get(api('/account')).expect(200)).body.needsCompanyCopy).toBe(true);
+    const pre = await h.http().post(api('/auth/prelogin')).send({ email: s.email });
+    const current = await passwordMaterial(s.password, pre.body.salt);
+    const next = await passwordMaterial('new password with copy');
+    const body = { currentAuthProof: current.authProof, salt: next.salt, kdfParams: next.kdfParams, authProof: next.authProof, wrappedKeyPw: seal(next.wrapKey, s.vaultKey) };
+    const missing = await s.agent.post(api('/account/password')).set('x-csrf-token', s.csrf).send(body).expect(400);
+    expect(missing.body.code).toBe('COMPANY_COPY_REQUIRED');
+    await s.agent.post(api('/account/password')).set('x-csrf-token', s.csrf).send({ ...body, wrappedKeyCompany: h.companyWrap(s.vaultKey) }).expect(200);
+    expect((await s.agent.get(api('/account')).expect(200)).body.needsCompanyCopy).toBe(false);
+    // and a later change can't swap the existing copy for another one
+    const again = await passwordMaterial('third password here', undefined);
+    const pre2 = await h.http().post(api('/auth/prelogin')).send({ email: s.email });
+    const cur2 = await passwordMaterial('new password with copy', pre2.body.salt);
+    const [before] = await h.db.query(`SELECT wrapped_key_company FROM "user" WHERE email = $1`, [s.email]);
+    await s.agent
+      .post(api('/account/password'))
+      .set('x-csrf-token', s.csrf)
+      .send({ currentAuthProof: cur2.authProof, salt: again.salt, kdfParams: again.kdfParams, authProof: again.authProof, wrappedKeyPw: seal(again.wrapKey, s.vaultKey), wrappedKeyCompany: h.companyWrap(randomBytes(32)) })
+      .expect(200);
+    const [after] = await h.db.query(`SELECT wrapped_key_company FROM "user" WHERE email = $1`, [s.email]);
+    expect(after.wrapped_key_company).toBe(before.wrapped_key_company);
   });
 
   it('needs a fresh Face ID check to change the password', async () => {
@@ -350,6 +388,23 @@ describe('GH-16 full recovery with the company key', () => {
     expect(text).not.toContain(vaultKey.toString('base64'));
     const out = privateDecrypt({ key: oneOff.privateKey, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, Buffer.from(JSON.parse(text).rewrappedKey, 'base64'));
     expect(out.equals(vaultKey)).toBe(true);
+  });
+
+  it('the recovery-key service refuses more than its hourly limit of rewraps', async () => {
+    const { createRecoveryKeyServer } = await import('../src/recovery-key-service/server');
+    const company = generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
+    const logs: Record<string, unknown>[] = [];
+    const server = createRecoveryKeyServer({ privateKeyPem: company.privateKey, serviceToken: 't'.repeat(40), maxRewrapsPerHour: 2, log: (e) => logs.push(e) });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+    const port = (server.address() as { port: number }).port;
+    const { publicEncrypt } = await import('crypto');
+    const wrapped = publicEncrypt({ key: company.publicKey, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, randomBytes(32)).toString('base64');
+    const recipient = generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+    const call = () =>
+      fetch(`http://127.0.0.1:${port}/rewrap`, { method: 'POST', headers: { authorization: `Bearer ${'t'.repeat(40)}`, 'content-type': 'application/json' }, body: JSON.stringify({ wrappedKeyCompany: wrapped, recipientPublicKey: recipient }) }).then((r) => r.status);
+    expect([await call(), await call(), await call()]).toEqual([200, 200, 429]);
+    expect(logs.some((l) => l.reason === 'hourly limit reached')).toBe(true);
+    await new Promise<void>((r) => server.close(() => r()));
   });
 
   it('sign-up must include the company copy when a company key is set up', async () => {

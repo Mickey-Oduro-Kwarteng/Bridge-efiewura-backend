@@ -15,7 +15,7 @@ import { ResolvedSession, SessionsService } from '../common/sessions.service';
 import { clientIp, normaliseEmail } from '../common/util';
 import { WebAuthnService } from '../common/webauthn.service';
 import { Passkey, User } from '../entities';
-import { ApiErrors, NextStepDto, PreloginDto, SessionInfoDto, SignInDto } from '../common/api-docs';
+import { ApiErrors, EndedDto, NextStepDto, PreloginDto, SessionInfoDto, SignInDto, WebAuthnOptionsDto } from '../common/api-docs';
 
 /**
  * Two-step sign-in (SR-02): password first, then passkey. A correct password only ever
@@ -88,6 +88,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @RequireSession('partial')
   @ApiOperation({ summary: 'Sign-in step 2, part 1: passkey challenge (QR / phone allowed)' })
+  @ApiResponse({ status: 200, type: WebAuthnOptionsDto })
   async passkeyOptions(@Auth() auth: ResolvedSession) {
     const passkeys = await this.passkeys.find({ where: { userId: auth.user.id } });
     return this.webauthn.authenticationOptions('signin', { passkeys, userId: auth.user.id, sessionId: auth.session.id });
@@ -155,6 +156,7 @@ export class AuthController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @RequireSession('partial', 'enrol', 'full')
   @ApiOperation({ summary: 'Sign out here (US-08)' })
+  @ApiResponse({ status: 204, description: 'Signed out; the cookie is cleared' })
   async logout(@Auth() auth: ResolvedSession, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     await this.sessions.end(auth.session.id);
     this.sessions.clearCookie(res);
@@ -165,6 +167,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @RequireSession('full')
   @ApiOperation({ summary: 'Sign out everywhere (US-08)' })
+  @ApiResponse({ status: 200, type: EndedDto })
   async logoutAll(@Auth() auth: ResolvedSession, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const ended = await this.sessions.endAll(auth.user.id);
     this.sessions.clearCookie(res);

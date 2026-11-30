@@ -10,7 +10,7 @@ import { AppError } from '../common/errors';
 import { ResolvedSession, SessionsService } from '../common/sessions.service';
 import { clientIp } from '../common/util';
 import { Passkey, User } from '../entities';
-import { AdminUserDto, AdminUserListDto, ApiErrors } from '../common/api-docs';
+import { AdminUserDto, AdminUserListDto, ApiErrors, EndedDto } from '../common/api-docs';
 
 /**
  * Admin controls (US-26 to US-28). SR-05: nothing here selects or returns vault data,
@@ -139,6 +139,7 @@ export class AdminController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Sign someone out everywhere (US-28)' })
   @ApiErrors('NOT_FOUND')
+  @ApiResponse({ status: 200, type: EndedDto })
   async revoke(@Param('id', ParseUUIDPipe) id: string, @Auth() auth: ResolvedSession, @Req() req: Request) {
     await this.find(id);
     const ended = await this.sessions.endAll(id);

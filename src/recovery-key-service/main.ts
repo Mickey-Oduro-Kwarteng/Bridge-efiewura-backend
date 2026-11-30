@@ -1,5 +1,6 @@
 // Start the recovery-key service: node dist/recovery-key-service/main.js
-// Env: RECOVERY_PRIVATE_KEY_PEM (or RECOVERY_PRIVATE_KEY_FILE), RECOVERY_SERVICE_TOKEN, RECOVERY_SERVICE_PORT (default 4100)
+// Env: RECOVERY_PRIVATE_KEY_PEM (or RECOVERY_PRIVATE_KEY_FILE), RECOVERY_SERVICE_TOKEN, RECOVERY_SERVICE_PORT (default 4100),
+//      RECOVERY_MAX_REWRAPS_PER_HOUR (default 10)
 import { readFileSync } from 'fs';
 import { loadDotEnv } from '../config/dotenv';
 import { createRecoveryKeyServer } from './server';
@@ -15,6 +16,10 @@ if (token.length < 32) throw new Error('RECOVERY_SERVICE_TOKEN must be at least 
 const port = Number(process.env.RECOVERY_SERVICE_PORT ?? 4100);
 // Bind to the internal interface only (default: localhost). Never expose this port publicly.
 const host = process.env.RECOVERY_SERVICE_HOST ?? '127.0.0.1';
-createRecoveryKeyServer({ privateKeyPem: pem, serviceToken: token }).listen(port, host, () => {
+createRecoveryKeyServer({
+  privateKeyPem: pem,
+  serviceToken: token,
+  maxRewrapsPerHour: Number(process.env.RECOVERY_MAX_REWRAPS_PER_HOUR ?? 10),
+}).listen(port, host, () => {
   console.log(JSON.stringify({ service: 'recovery-key-service', msg: 'started', host, port }));
 });

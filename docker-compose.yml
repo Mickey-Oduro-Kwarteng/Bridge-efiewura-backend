@@ -6,6 +6,9 @@
 #
 # API: http://localhost:3000/api/v1   Mailpit inbox: http://localhost:8025
 # Postgres is published on 5433 so it doesn't clash with another Postgres on 5432.
+#
+# On a server with a domain, add HTTPS:   DOMAIN=gatehouse.thebridge.com docker compose --profile https up -d
+# (Caddy answers on 80/443 and forwards /api/* to the API; set TRUST_PROXY=1 in .env.docker.)
 
 name: gatehouse
 
@@ -48,7 +51,8 @@ services:
       DATABASE_URL: postgresql://gatehouse:${POSTGRES_PASSWORD:-gatehouse}@db:5432/gatehouse
       RECOVERY_SERVICE_URL: http://recovery-key-service:4100
     ports:
-      - "3000:3000"
+      # Local only. From outside, traffic comes through Caddy (profile "https").
+      - "127.0.0.1:3000:3000"
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -72,6 +76,24 @@ services:
         condition: service_completed_successfully
     networks: [internal]
 
+  # HTTPS with automatic Let's Encrypt certificates (GH-20). Only started with --profile https.
+  caddy:
+    image: caddy:2
+    profiles: [https]
+    restart: unless-stopped
+    environment:
+      # A real domain gets a Let's Encrypt certificate; "localhost" gets a local one for trying it out.
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+
   mailpit:
     image: axllent/mailpit
     restart: unless-stopped
@@ -88,3 +110,5 @@ secrets:
 
 volumes:
   pgdata:
+  caddy_data:
+  caddy_config:

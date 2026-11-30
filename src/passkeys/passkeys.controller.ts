@@ -12,7 +12,7 @@ import { ResolvedSession, SessionsService } from '../common/sessions.service';
 import { clientIp } from '../common/util';
 import { WebAuthnService } from '../common/webauthn.service';
 import { Passkey, User } from '../entities';
-import { ApiErrors, PasskeyDto, PasskeyRegisteredDto } from '../common/api-docs';
+import { ApiErrors, PasskeyDto, PasskeyRegisteredDto, RemovedDeviceDto, WebAuthnOptionsDto } from '../common/api-docs';
 
 const stepUpRequired = () => new AppError(HttpStatus.FORBIDDEN, 'STEP_UP_REQUIRED', 'Confirm with Face ID to continue.');
 
@@ -49,6 +49,7 @@ export class PasskeysController {
   @RequireSession('enrol', 'full')
   @ApiOperation({ summary: 'Start Face ID registration (full sessions need a Face ID check in the last 5 minutes)' })
   @ApiErrors('STEP_UP_REQUIRED')
+  @ApiResponse({ status: 200, type: WebAuthnOptionsDto })
   async options(@Body() _dto: PasskeyRegisterOptionsDto, @Auth() auth: ResolvedSession) {
     this.assertFreshIfFull(auth);
     const existing = await this.passkeys.find({ where: { userId: auth.user.id } });
@@ -113,6 +114,7 @@ export class PasskeysController {
   @RequireStepUp()
   @ApiOperation({ summary: 'US-19: remove a device. Needs Face ID in the last 5 minutes; the last device cannot be removed' })
   @ApiErrors('LAST_DEVICE', 'NOT_FOUND')
+  @ApiResponse({ status: 200, type: RemovedDeviceDto })
   async remove(@Param('id', ParseUUIDPipe) id: string, @Auth() auth: ResolvedSession, @Req() req: Request) {
     const removed = await this.dataSource.transaction(async (tx) => {
       // Lock the user's passkeys so two removals can't both pass the "keep one" check.

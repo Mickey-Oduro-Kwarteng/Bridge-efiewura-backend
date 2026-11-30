@@ -8,7 +8,7 @@ import { AppError } from '../common/errors';
 import { ResolvedSession } from '../common/sessions.service';
 import { APP_CONFIG, AppConfig } from '../config/app-config';
 import { User, VaultItem } from '../entities';
-import { ApiErrors, TrashItemDto, VaultItemDto, VaultListDto } from '../common/api-docs';
+import { ApiErrors, PurgedDto, TrashItemDto, TrashedDto, VaultItemDto, VaultListDto } from '../common/api-docs';
 
 /**
  * SR-04/SR-05: the server stores and returns only ciphertext made in the browser.
@@ -84,6 +84,7 @@ export class VaultController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'US-13: move an item to the trash. It can be restored for 30 days' })
   @ApiErrors('NOT_FOUND')
+  @ApiResponse({ status: 200, type: TrashedDto })
   async remove(@Param('id', ParseUUIDPipe) id: string, @Auth() auth: ResolvedSession) {
     return this.dataSource.transaction(async (tx) => {
       const item = await this.mine(tx, id, auth.user.id, true);
@@ -124,6 +125,7 @@ export class VaultController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'US-13: delete an item from the trash for good' })
   @ApiErrors('NOT_FOUND')
+  @ApiResponse({ status: 200, type: PurgedDto })
   async purge(@Param('id', ParseUUIDPipe) id: string, @Auth() auth: ResolvedSession) {
     return this.dataSource.transaction(async (tx) => {
       const item = await this.trashed(tx, id, auth.user.id);

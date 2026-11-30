@@ -15,6 +15,11 @@ import { createServer, IncomingMessage, Server, ServerResponse } from 'http';
 export interface RecoveryKeyServiceOptions {
   privateKeyPem: string;
   serviceToken: string;
+  /**
+   * Most rewraps allowed in any rolling hour (default 10). Full recoveries are rare, so a burst means
+   * something is wrong (for example a compromised API asking for many vault keys). Beyond it: 429.
+   */
+  maxRewrapsPerHour?: number;
   log?: (entry: Record<string, unknown>) => void;
 }
 
@@ -42,6 +47,8 @@ export function createRecoveryKeyServer(opts: RecoveryKeyServiceOptions): Server
   const privateKey = createPrivateKey(opts.privateKeyPem);
   const publicKeyPem = createPublicKey(privateKey).export({ type: 'spki', format: 'pem' }).toString();
   const expected = createHash('sha256').update(opts.serviceToken).digest();
+  const maxPerHour = opts.maxRewrapsPerHour ?? 10;
+  const recent: number[] = [];
   const log = opts.log ?? ((e) => console.log(JSON.stringify({ service: 'recovery-key-service', time: new Date().toISOString(), ...e })));
 
   const send = (res: ServerResponse, status: number, body: unknown) => {
@@ -64,6 +71,13 @@ export function createRecoveryKeyServer(opts: RecoveryKeyServiceOptions): Server
       return send(res, 401, { error: 'unauthorised' });
     }
 
+    const now = Date.now();
+    while (recent.length && now - recent[0] > 3600_000) recent.shift();
+    if (recent.length >= maxPerHour) {
+      log({ msg: 'rewrap refused', reason: 'hourly limit reached', limit: maxPerHour, level: 'alert' });
+      return send(res, 429, { error: 'too many rewraps this hour' });
+    }
+
     const chunks: Buffer[] = [];
     let size = 0;
     req.on('data', (c: Buffer) => {
@@ -80,7 +94,8 @@ export function createRecoveryKeyServer(opts: RecoveryKeyServiceOptions): Server
         try {
           if (vaultKey.length !== VAULT_KEY_BYTES) throw new Error('unexpected key length');
           const rewrapped = oaepEncrypt(recipient, vaultKey).toString('base64');
-          log({ msg: 'rewrap', requestId: body.requestId ?? null });
+          recent.push(Date.now());
+          log({ msg: 'rewrap', requestId: body.requestId ?? null, inLastHour: recent.length });
           send(res, 200, { rewrappedKey: rewrapped });
         } finally {
           vaultKey.fill(0);

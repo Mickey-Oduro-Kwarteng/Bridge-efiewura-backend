@@ -9,6 +9,8 @@ export interface AppConfig {
   databaseUrl: string;
   /** O2: run migrations at boot. Off by default in production; run `npm run migration:run` as a release step. */
   runMigrationsOnBoot: boolean;
+  /** Per-IP rate limits. On everywhere except the automated tests, unless RATE_LIMIT says otherwise. */
+  rateLimit: boolean;
   /** S2: Express "trust proxy". false unless TRUST_PROXY is set, so X-Forwarded-For is ignored. */
   trustProxy: boolean | number | string;
   allowedDomains: string[];
@@ -21,6 +23,8 @@ export interface AppConfig {
   swagger: boolean;
   /** S1: the local test inbox (/dev/inbox and in-memory copies of mail). Needs DEV_INBOX=true; never in production. */
   devInbox: boolean;
+  /** Local Face ID test page at /dev-test/ (DEV_TEST_PAGE=true). Development only; refused in production. */
+  devTestPage: boolean;
   logLevel: string;
   /** GH-17: real email through Resend when set; otherwise SMTP, otherwise the local inbox folder. */
   resendApiKey?: string;
@@ -100,7 +104,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     throw new Error('Production needs RESEND_API_KEY or SMTP_HOST: security alerts must reach people');
   }
 
+  const devTestPage = bool(env.DEV_TEST_PAGE, false);
+  if (prod && devTestPage) throw new Error('DEV_TEST_PAGE cannot be enabled in production');
+
   const origins = list(env.WEB_ORIGIN, 'http://localhost:5173');
+  // The test page is served by the API itself, so WebAuthn must also accept the API's own origin.
+  if (devTestPage) {
+    const self = `http://localhost:${int(env.PORT, 3000, 'PORT')}`;
+    if (!origins.includes(self)) origins.push(self);
+  }
   if (prod && origins.some((o) => !o.startsWith('https://'))) throw new Error('WEB_ORIGIN must use https in production');
 
   return {
@@ -109,6 +121,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     databaseUrl: env.DATABASE_URL,
     runMigrationsOnBoot: bool(env.RUN_MIGRATIONS, !prod),
     trustProxy: trustProxy(env.TRUST_PROXY),
+    rateLimit: prod ? true : bool(env.RATE_LIMIT, nodeEnv !== 'test'),
     allowedDomains: list(env.ALLOWED_EMAIL_DOMAINS, 'thebridge.com'),
     rpId: env.RP_ID ?? 'localhost',
     rpName: env.RP_NAME ?? 'Bridge Gatehouse',
@@ -117,6 +130,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     cookieSecure: prod ? true : bool(env.COOKIE_SECURE, false),
     swagger: !prod && bool(env.SWAGGER, true),
     devInbox,
+    devTestPage,
     logLevel: env.LOG_LEVEL ?? (nodeEnv === 'test' ? 'silent' : 'info'),
     resendApiKey: env.RESEND_API_KEY || undefined,
     smtpHost: env.SMTP_HOST || undefined,

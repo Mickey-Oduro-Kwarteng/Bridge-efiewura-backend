@@ -30,6 +30,14 @@ describe('configuration (S1, S2, O2)', () => {
     expect(loadConfig({ ...noMail, NODE_ENV: 'production', WEB_ORIGIN: 'https://g.example', RESEND_API_KEY: 're_x' }).resendApiKey).toBe('re_x');
   });
 
+  it('serves the local test page only when asked, never in production, and accepts its origin for passkeys', () => {
+    expect(loadConfig({ ...base, NODE_ENV: 'development' }).devTestPage).toBe(false);
+    const dev = loadConfig({ ...base, NODE_ENV: 'development', DEV_TEST_PAGE: 'true', PORT: '3000' });
+    expect(dev.devTestPage).toBe(true);
+    expect(dev.origins).toEqual(['http://localhost:5173', 'http://localhost:3000']);
+    expect(() => loadConfig({ ...base, NODE_ENV: 'production', DEV_TEST_PAGE: 'true', WEB_ORIGIN: 'https://g.example' })).toThrow(/DEV_TEST_PAGE/);
+  });
+
   it('ignores X-Forwarded-For unless TRUST_PROXY names the proxies', () => {
     expect(loadConfig({ ...base, NODE_ENV: 'development' }).trustProxy).toBe(false);
     expect(loadConfig({ ...base, NODE_ENV: 'development', TRUST_PROXY: '1' }).trustProxy).toBe(1);

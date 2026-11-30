@@ -113,6 +113,8 @@ export class PasskeyRenameDto {
 /** US-20: change the master password. The browser proves the current one and sends the new material. */
 export class ChangePasswordDto extends PasswordSetupDto {
   @ApiProperty({ description: 'Proof derived from the CURRENT master password' }) @IsString() @Matches(B64) @Length(44, 44) currentAuthProof!: string;
+  @ApiPropertyOptional({ description: 'Vault key encrypted to the company recovery key. Required when GET /account says needsCompanyCopy' })
+  @IsOptional() @IsString() @Matches(ENVELOPE) @MaxLength(4096) wrappedKeyCompany?: string;
 }
 
 export class PageQuery {

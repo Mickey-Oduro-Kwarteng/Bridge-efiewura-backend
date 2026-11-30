@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Inject, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
-import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Request } from 'express';
 import { DataSource, Repository } from 'typeorm';
@@ -13,7 +13,7 @@ import { ResolvedSession } from '../common/sessions.service';
 import { clientIp } from '../common/util';
 import { APP_CONFIG, AppConfig } from '../config/app-config';
 import { RecoveryRequest, User } from '../entities';
-import { ApiErrors } from '../common/api-docs';
+import { AdminRecoveryDto, ApiErrors, DecisionDto } from '../common/api-docs';
 
 /**
  * Full-recovery approvals (GH-16). One admin approves, with a fresh Face ID check, and
@@ -36,6 +36,7 @@ export class AdminRecoveriesController {
   @Get()
   @ApiQuery({ name: 'status', required: false, enum: ['pending_approval', 'approved', 'rejected', 'completed', 'expired'] })
   @ApiOperation({ summary: 'Full-recovery requests (default: waiting for approval)' })
+  @ApiResponse({ status: 200, type: [AdminRecoveryDto] })
   async list(@Query('status') status = 'pending_approval') {
     const rows = await this.requests
       .createQueryBuilder('r')
@@ -54,6 +55,7 @@ export class AdminRecoveriesController {
   @RequireStepUp()
   @ApiOperation({ summary: 'Approve a full recovery. Needs Face ID in the last 5 minutes; not for your own account' })
   @ApiErrors('SELF_APPROVAL', 'ALREADY_DECIDED', 'RECOVERY_EXPIRED', 'NO_COMPANY_KEY', 'NOT_FOUND', 'RECOVERY_SERVICE_UNAVAILABLE')
+  @ApiResponse({ status: 200, type: DecisionDto })
   async approve(@Param('id', ParseUUIDPipe) id: string, @Auth() auth: ResolvedSession, @Req() req: Request) {
     const ip = clientIp(req);
     const { request, user } = await this.pending(id, auth.user.id);
@@ -78,6 +80,7 @@ export class AdminRecoveriesController {
   @RequireStepUp()
   @ApiOperation({ summary: 'Reject a full recovery. Needs Face ID in the last 5 minutes' })
   @ApiErrors('SELF_APPROVAL', 'ALREADY_DECIDED', 'RECOVERY_EXPIRED', 'NOT_FOUND')
+  @ApiResponse({ status: 200, type: DecisionDto })
   async reject(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AdminRecoveryDecisionDto, @Auth() auth: ResolvedSession, @Req() req: Request) {
     const { user } = await this.pending(id, auth.user.id);
     const updated = await this.requests.update(

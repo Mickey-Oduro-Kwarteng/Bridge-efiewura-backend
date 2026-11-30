@@ -16,7 +16,7 @@ import { clientIp, minutesFromNow, normaliseEmail, randomToken, sha256 } from '.
 import { WebAuthnService } from '../common/webauthn.service';
 import { APP_CONFIG, AppConfig } from '../config/app-config';
 import { EmailToken, Passkey, RecoveryRequest, User } from '../entities';
-import { ApiErrors, MessageDto, NextStepDto, RecoveryVerifiedDto } from '../common/api-docs';
+import { ApiErrors, MessageDto, NextStepDto, RecoveryCompletedDto, RecoveryVerifiedDto, WebAuthnOptionsDto } from '../common/api-docs';
 
 const FAILED = () => new AppError(HttpStatus.UNAUTHORIZED, 'RECOVERY_FAILED', 'Face ID check failed. Try again or use another recovery option.');
 
@@ -50,6 +50,7 @@ export class RecoveryController {
   @Post('passkey/options')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Start Face ID recovery (no email needed: the passkey says who you are)' })
+  @ApiResponse({ status: 200, type: WebAuthnOptionsDto })
   options() {
     return this.webauthn.authenticationOptions('recovery', {});
   }
@@ -103,6 +104,7 @@ export class RecoveryController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Set the new master password after recovery; ends all sessions' })
   @ApiErrors('RECOVERY_EXPIRED', 'KDF_PARAMS', 'BUSY')
+  @ApiResponse({ status: 200, type: RecoveryCompletedDto })
   async complete(@Body() dto: RecoveryCompleteDto, @Req() req: Request) {
     const ip = clientIp(req);
     const kdfParams = this.passwords.assertKdfParams(dto.kdfParams);

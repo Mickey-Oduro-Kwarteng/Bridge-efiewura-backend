@@ -116,7 +116,7 @@ export class AppModule {
         }),
         TypeOrmModule.forFeature(ENTITIES),
         // Per-IP limits; per-account protection comes from the lockout (SR-06).
-        ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: config.env === 'test' ? 10_000 : 120 }]),
+        ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 120 }]),
       ],
       controllers: [
         SystemController,
@@ -134,8 +134,9 @@ export class AppModule {
       ],
       providers: [
         { provide: APP_CONFIG, useValue: config },
-        // Rate limits are on everywhere except the e2e test run, which signs up many people from one IP.
-        ...(config.env === 'test' ? [] : [{ provide: APP_GUARD, useClass: ThrottlerGuard }]),
+        // Rate limits are on everywhere except most automated tests, which sign up many people from one IP
+        // (test/rate-limit.e2e.spec.ts turns them on with RATE_LIMIT=true to prove they work).
+        ...(config.rateLimit ? [{ provide: APP_GUARD, useClass: ThrottlerGuard }] : []),
         Reflector,
         SessionGuard,
         SessionsService,

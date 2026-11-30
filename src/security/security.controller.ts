@@ -1,5 +1,5 @@
 import { Body, Controller, HttpCode, HttpStatus, Inject, Post, Req } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Request } from 'express';
@@ -12,7 +12,7 @@ import { SessionsService } from '../common/sessions.service';
 import { clientIp, sha256 } from '../common/util';
 import { APP_CONFIG, AppConfig } from '../config/app-config';
 import { EmailToken, User } from '../entities';
-import { ApiErrors } from '../common/api-docs';
+import { ApiErrors, NotMeDto } from '../common/api-docs';
 
 /** US-25: the "This wasn't me" link in every security alert. */
 @ApiTags('Security')
@@ -32,6 +32,7 @@ export class SecurityController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "US-25: 'This wasn't me'. Signs the account out everywhere and tells IT" })
   @ApiErrors('LINK_INVALID')
+  @ApiResponse({ status: 200, type: NotMeDto })
   async notMe(@Body() dto: TokenDto, @Req() req: Request) {
     const row = await this.tokens.findOne({ where: { tokenHash: sha256(dto.token), purpose: 'not_me' } });
     if (!row || !row.userId || row.expiresAt.getTime() < Date.now()) {

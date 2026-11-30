@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gatehouse – local Face ID test</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Gatehouse local test</h1>
+      <p class="muted">Development only. Uses your real Windows Hello / Face ID against the backend on this machine.</p>
+    </div>
+    <div id="who" class="pill">Signed out</div>
+  </header>
+
+  <main>
+    <div class="col">
+      <section id="s-signup">
+        <h2>1. Sign up</h2>
+        <label>Name <input id="su-name" value="Test User"></label>
+        <label>Work email <input id="su-email" type="email" placeholder="you@thebridge.com"></label>
+        <label>Master password (12+ characters) <input id="su-pass" type="password" autocomplete="new-password"></label>
+        <label>Device name <input id="su-device" value="This PC (Windows Hello)"></label>
+        <button id="su-go">Sign up and set up Windows Hello</button>
+        <p class="hint">The confirm link is read from the dev inbox automatically (needs <code>DEV_INBOX=true</code>).</p>
+      </section>
+
+      <section id="s-signin">
+        <h2>2. Sign in (password, then Windows Hello)</h2>
+        <label>Email <input id="si-email" type="email"></label>
+        <label>Master password <input id="si-pass" type="password" autocomplete="current-password"></label>
+        <div class="row">
+          <button id="si-go">Sign in</button>
+          <button id="si-pwonly" class="secondary">Password only (should NOT open the vault)</button>
+        </div>
+        <div class="row">
+          <button id="out-here" class="secondary">Sign out</button>
+          <button id="out-all" class="secondary">Sign out everywhere</button>
+        </div>
+      </section>
+
+      <section id="s-recover">
+        <h2>3. Forgot password (Windows Hello recovery)</h2>
+        <label>New master password <input id="rc-pass" type="password" autocomplete="new-password"></label>
+        <button id="rc-go">Recover with Windows Hello</button>
+        <p class="hint">No email needed: Windows Hello says who you are. Your items must still be readable afterwards.</p>
+      </section>
+
+      <section id="s-admin">
+        <h2>8. Admin</h2>
+        <p class="hint">Make yourself admin first: <code>npm run make-admin -- you@thebridge.com</code>, then sign in again.</p>
+        <div class="row">
+          <button id="ad-users" class="secondary">List staff</button>
+          <button id="ad-audit" class="secondary">Audit log (last 20)</button>
+        </div>
+        <div id="ad-out"></div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section id="s-vault">
+        <h2>4. Vault</h2>
+        <div class="row">
+          <input id="v-site" placeholder="Site">
+          <input id="v-user" placeholder="Username">
+          <input id="v-pass" placeholder="Password">
+          <button id="v-add">Add</button>
+        </div>
+        <label>Search (runs in the browser) <input id="v-search" placeholder="e.g. aws"></label>
+        <div id="v-list"></div>
+        <h3>Trash</h3>
+        <div id="v-trash"></div>
+      </section>
+
+      <section id="s-devices">
+        <h2>5. Devices and Face ID check</h2>
+        <div class="row">
+          <button id="d-list" class="secondary">Refresh devices</button>
+          <button id="d-stepup" class="secondary">Confirm with Windows Hello (step-up)</button>
+        </div>
+        <div id="d-out"></div>
+      </section>
+
+      <section id="s-password">
+        <h2>6. Change master password</h2>
+        <label>Current master password <input id="cp-old" type="password" autocomplete="current-password"></label>
+        <label>New master password <input id="cp-new" type="password" autocomplete="new-password"></label>
+        <button id="cp-go">Change password</button>
+        <p class="hint">Needs a Windows Hello check in the last 5 minutes. If it's older, you'll be asked again.</p>
+      </section>
+
+      <section id="s-account">
+        <h2>7. Sessions and activity</h2>
+        <div class="row">
+          <button id="a-sessions" class="secondary">My sessions</button>
+          <button id="a-activity" class="secondary">My activity</button>
+        </div>
+        <div id="a-out"></div>
+      </section>
+    </div>
+
+    <div class="col log-col">
+      <section>
+        <h2>Log <button id="log-clear" class="link">clear</button></h2>
+        <ol id="log"></ol>
+      </section>
+    </div>
+  </main>
+
+  <script src="vendor/argon2.js"></script>
+  <script src="vendor/simplewebauthn.js"></script>
+  <script src="gh-crypto.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

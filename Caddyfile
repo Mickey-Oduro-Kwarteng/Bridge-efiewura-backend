@@ -1,0 +1,18 @@
+# HTTPS in front of the API (GH-20). Caddy gets and renews a Let's Encrypt certificate for $DOMAIN automatically.
+# Needs: a DNS A record for DOMAIN pointing at this server, and ports 80 and 443 open.
+{$DOMAIN} {
+	encode gzip
+
+	# The API. Swagger and the dev inbox are off in production anyway.
+	reverse_proxy /api/* api:3000
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

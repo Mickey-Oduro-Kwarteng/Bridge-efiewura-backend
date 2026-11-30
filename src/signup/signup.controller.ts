@@ -14,7 +14,7 @@ import { SettingsService } from '../common/settings.service';
 import { clientIp, maskEmail, minutesFromNow, normaliseEmail, randomToken, sha256 } from '../common/util';
 import { APP_CONFIG, AppConfig } from '../config/app-config';
 import { EmailToken, User } from '../entities';
-import { ApiErrors, MessageDto, NextStepDto } from '../common/api-docs';
+import { ApiErrors, MessageDto, NextStepDto, SignupVerifyDto } from '../common/api-docs';
 
 const SAME_RESPONSE = { message: "If this email can be used, we've sent a confirmation link. It expires in 15 minutes." };
 
@@ -85,6 +85,7 @@ export class SignupController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'US-02: check a confirm link before the password step' })
   @ApiErrors('LINK_INVALID', 'LINK_EXPIRED')
+  @ApiResponse({ status: 200, type: SignupVerifyDto })
   async verify(@Body() dto: TokenDto) {
     const row = await this.findUsable(dto.token);
     return { email: row.email, name: row.name, kdfParams: this.config.kdfDefaults };

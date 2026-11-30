@@ -156,6 +156,7 @@ export class TrashItemDto {
 }
 
 export class AccountDto extends UserBriefDto {
+  @ApiProperty({ description: 'A company recovery key exists but this vault has no copy yet: send wrappedKeyCompany on the next password change' }) needsCompanyCopy!: boolean;
   @ApiProperty() createdAt!: Date;
   @ApiPropertyOptional({ nullable: true }) lastLoginAt!: Date | null;
   @ApiProperty({ type: [PasskeyDto] }) devices!: PasskeyDto[];
@@ -255,4 +256,114 @@ export class FullRecoveryStatusDto {
   @ApiPropertyOptional({ nullable: true, description: 'When approved: the vault key encrypted to your one-off key (RSA-OAEP SHA-256, base64)' }) rewrappedKey!: string | null;
   @ApiProperty({ type: KdfParamsOut }) kdfParams!: KdfParamsOut;
   @ApiProperty() expiresAt!: Date;
+}
+
+// ---------- smaller responses (GH-11: every endpoint documented) ----------
+
+export class OkDto {
+  @ApiProperty({ example: true }) ok!: boolean;
+}
+
+export class EndedDto {
+  @ApiProperty({ description: 'How many sessions were ended' }) ended!: number;
+}
+
+export class LiveDto {
+  @ApiProperty({ example: 'ok' }) status!: string;
+  @ApiProperty({ example: '1.0.0' }) version!: string;
+  @ApiProperty() startedAt!: string;
+}
+
+export class PublicConfigDto {
+  @ApiProperty({ example: ['thebridge.com'] }) allowedEmailDomains!: string[];
+  @ApiProperty({ type: KdfParamsOut }) kdfDefaults!: KdfParamsOut;
+  @ApiProperty({ example: 'localhost' }) rpId!: string;
+  @ApiPropertyOptional({ nullable: true, description: 'Company recovery public key (PEM, RSA-OAEP SHA-256); null when not set up' }) recoveryPublicKey!: string | null;
+  @ApiProperty({ example: 10 }) idleTimeoutMinutes!: number;
+  @ApiProperty({ example: 30 }) clipboardClearSeconds!: number;
+  @ApiProperty({ example: 12 }) minPasswordLength!: number;
+  @ApiProperty({ example: 5000 }) vaultMaxItems!: number;
+}
+
+export class DevMailDto {
+  @ApiProperty() to!: string;
+  @ApiProperty() subject!: string;
+  @ApiProperty() text!: string;
+}
+
+export class SignupVerifyDto {
+  @ApiProperty() email!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ type: KdfParamsOut }) kdfParams!: KdfParamsOut;
+}
+
+/** WebAuthn options as produced by SimpleWebAuthn; pass straight to @simplewebauthn/browser. */
+export class WebAuthnOptionsDto {
+  @ApiProperty({ description: 'base64url challenge, single use, 5 minutes' }) challenge!: string;
+  @ApiPropertyOptional({ example: 'localhost' }) rpId?: string;
+  @ApiPropertyOptional({ example: 60000 }) timeout?: number;
+  @ApiPropertyOptional({ example: 'required' }) userVerification?: string;
+  @ApiPropertyOptional({ type: [Object], description: 'Sign-in/step-up: your passkeys (with "hybrid" for the QR code). Recovery: empty (discoverable)' }) allowCredentials?: object[];
+  @ApiPropertyOptional({ type: Object, description: 'Registration only: rp, user, pubKeyCredParams, excludeCredentials, authenticatorSelection, extensions.prf' }) rp?: object;
+}
+
+export class RemovedDeviceDto {
+  @ApiProperty({ type: PasskeyDto }) removed!: PasskeyDto;
+}
+
+export class TrashedDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() revision!: number;
+  @ApiProperty({ example: true }) deleted!: boolean;
+  @ApiProperty() purgeAfter!: Date;
+}
+
+export class PurgedDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() revision!: number;
+  @ApiProperty({ example: true }) purged!: boolean;
+}
+
+export class StepUpDto {
+  @ApiProperty({ example: true }) ok!: boolean;
+  @ApiProperty({ example: 5 }) validForMinutes!: number;
+}
+
+export class PasswordChangedDto {
+  @ApiProperty({ example: true }) ok!: boolean;
+  @ApiProperty() otherSessionsEnded!: number;
+}
+
+export class SessionEndedDto {
+  @ApiProperty({ example: true }) ended!: boolean;
+  @ApiProperty({ description: 'True when you ended the session you are using' }) current!: boolean;
+}
+
+export class RecoveryCompletedDto {
+  @ApiProperty({ example: true }) ok!: boolean;
+  @ApiProperty({ example: 'sign_in' }) next!: string;
+}
+
+export class NotMeDto {
+  @ApiProperty({ example: true }) ok!: boolean;
+  @ApiProperty() ended!: number;
+  @ApiPropertyOptional({ example: 'Change your master password and contact IT.' }) next?: string;
+}
+
+export class AdminRecoveryDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ example: 'pending_approval' }) status!: string;
+  @ApiPropertyOptional({ nullable: true }) ip!: string | null;
+  @ApiProperty() createdAt!: Date;
+  @ApiProperty() expiresAt!: Date;
+  @ApiPropertyOptional({ nullable: true }) decidedAt!: Date | null;
+  @ApiPropertyOptional({ nullable: true }) reason!: string | null;
+  @ApiProperty() userId!: string;
+  @ApiProperty() email!: string;
+  @ApiProperty() name!: string;
+}
+
+export class DecisionDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ enum: ['approved', 'rejected'] }) status!: string;
 }

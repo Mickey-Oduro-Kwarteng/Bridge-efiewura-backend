@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Inject, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
+import { APP_CONFIG, AppConfig } from '../config/app-config';
 import { ApiResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Request } from 'express';
@@ -14,7 +15,7 @@ import { ResolvedSession, SessionsService } from '../common/sessions.service';
 import { clientIp } from '../common/util';
 import { WebAuthnService } from '../common/webauthn.service';
 import { AuditLog, Passkey, User } from '../entities';
-import { AccountDto, ActivityListDto, ApiErrors, SessionRowDto } from '../common/api-docs';
+import { AccountDto, ActivityListDto, ApiErrors, PasswordChangedDto, SessionEndedDto, SessionRowDto, StepUpDto, WebAuthnOptionsDto } from '../common/api-docs';
 
 /** What staff see in "My activity" (US-16), with plain-language labels. */
 const ACTIVITY_LABELS: Record<string, string> = {
@@ -56,6 +57,7 @@ export class AccountController {
     private readonly lockout: LockoutService,
     private readonly audit: AuditService,
     private readonly alerts: AlertsService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   @Get()
@@ -71,6 +73,9 @@ export class AccountController {
       createdAt: user.createdAt,
       lastLoginAt: user.lastLoginAt,
       devices: devices.map((d) => ({ id: d.id, deviceName: d.deviceName, createdAt: d.createdAt, lastUsedAt: d.lastUsedAt })),
+      // GH-16: true when a company recovery key exists but this vault has no copy for it yet
+      // (accounts made before the key was set up). The browser adds it on the next password change.
+      needsCompanyCopy: !!this.config.recoveryPublicKeyPem && !user.wrappedKeyCompany,
     };
   }
 
@@ -79,6 +84,7 @@ export class AccountController {
   @Post('step-up/options')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'SR-09: start a fresh Face ID check before a sensitive action' })
+  @ApiResponse({ status: 200, type: WebAuthnOptionsDto })
   async stepUpOptions(@Auth() auth: ResolvedSession) {
     const passkeys = await this.passkeys.find({ where: { userId: auth.user.id } });
     return this.webauthn.authenticationOptions('step_up', { passkeys, userId: auth.user.id, sessionId: auth.session.id });
@@ -88,6 +94,7 @@ export class AccountController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'SR-09: finish the Face ID check; sensitive actions are allowed for 5 minutes' })
   @ApiErrors('PASSKEY_FAILED', 'ACCOUNT_LOCKED', 'TOO_MANY_ATTEMPTS')
+  @ApiResponse({ status: 200, type: StepUpDto })
   async stepUpVerify(@Body() dto: WebAuthnResponseDto, @Auth() auth: ResolvedSession, @Req() req: Request) {
     const ip = clientIp(req);
     const ticket = await this.lockout.reserve('signin', auth.user.id, auth.user.email);
@@ -120,10 +127,14 @@ export class AccountController {
   @HttpCode(HttpStatus.OK)
   @RequireStepUp()
   @ApiOperation({ summary: 'US-20: change the master password. Needs the current password proof and Face ID in the last 5 minutes; other sessions end' })
-  @ApiErrors('INVALID_CREDENTIALS', 'ACCOUNT_LOCKED', 'TOO_MANY_ATTEMPTS', 'BUSY', 'KDF_PARAMS', 'STEP_UP_REQUIRED')
+  @ApiErrors('INVALID_CREDENTIALS', 'ACCOUNT_LOCKED', 'TOO_MANY_ATTEMPTS', 'BUSY', 'KDF_PARAMS', 'STEP_UP_REQUIRED', 'COMPANY_COPY_REQUIRED')
+  @ApiResponse({ status: 200, type: PasswordChangedDto })
   async changePassword(@Body() dto: ChangePasswordDto, @Auth() auth: ResolvedSession, @Req() req: Request) {
     const ip = clientIp(req);
     const kdfParams = this.passwords.assertKdfParams(dto.kdfParams);
+    if (this.config.recoveryPublicKeyPem && !auth.user.wrappedKeyCompany && !dto.wrappedKeyCompany) {
+      throw new AppError(HttpStatus.BAD_REQUEST, 'COMPANY_COPY_REQUIRED', 'Encrypt the vault key to the company recovery key from /config and send it as wrappedKeyCompany.');
+    }
     this.passwords.assertCapacity();
     const ticket = await this.lockout.reserve('signin', auth.user.id, auth.user.email);
     const ok = await this.passwords.verifyProof(auth.user.authHash, dto.currentAuthProof);
@@ -139,7 +150,17 @@ export class AccountController {
     await this.lockout.release(ticket, auth.user.id);
     const authHash = await this.passwords.hashProof(dto.authProof);
     // The vault key itself doesn't change, so items, passkey backups and the company copy stay valid.
-    await this.users.update({ id: auth.user.id }, { authHash, kdfParams, salt: dto.salt, wrappedKeyPw: dto.wrappedKeyPw });
+    await this.users.update(
+      { id: auth.user.id },
+      {
+        authHash,
+        kdfParams,
+        salt: dto.salt,
+        wrappedKeyPw: dto.wrappedKeyPw,
+        // Only fill a missing company copy; never let a session replace an existing one.
+        ...(dto.wrappedKeyCompany && !auth.user.wrappedKeyCompany ? { wrappedKeyCompany: dto.wrappedKeyCompany } : {}),
+      },
+    );
     const ended = await this.sessions.endAllExcept(auth.user.id, auth.session.id);
     await this.audit.log('password.changed', { userId: auth.user.id, ip, detail: { otherSessionsEnded: ended } });
     await this.alerts.send(auth.user, 'password_changed', { ip });
@@ -165,6 +186,7 @@ export class AccountController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'US-21: end one session' })
   @ApiErrors('NOT_FOUND')
+  @ApiResponse({ status: 200, type: SessionEndedDto })
   async endSession(@Param('id', ParseUUIDPipe) id: string, @Auth() auth: ResolvedSession, @Req() req: Request) {
     if (!(await this.sessions.endOne(auth.user.id, id))) throw new AppError(HttpStatus.NOT_FOUND, 'NOT_FOUND', 'Session not found.');
     await this.audit.log('session.ended', { userId: auth.user.id, ip: clientIp(req), detail: { current: id === auth.session.id } });
