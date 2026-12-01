@@ -11,7 +11,7 @@ type Props = { title: string; does: string; flows: string[]; phase: number }
 function Uses({ flows }: { flows: string[] }) {
   if (!flows.length) return null
   return (
-    <ul className="text-ink-2 mt-3 grid gap-1 text-left font-mono text-[13px]">
+    <ul className="mt-3 grid gap-1 text-left font-mono text-[13px]">
       {flows.map((f) => (
         <li key={f}>{f}</li>
       ))}
