@@ -16,9 +16,18 @@ type Props = {
   onSubmit(password: string): Promise<void>
   busy?: boolean
   error?: string | null
+  /** Put the cursor in the first field (off when another field comes first). */
+  autoFocus?: boolean
 }
 
-export function NewPasswordForm({ who, submitLabel, onSubmit, busy, error }: Props) {
+export function NewPasswordForm({
+  who,
+  submitLabel,
+  onSubmit,
+  busy,
+  error,
+  autoFocus = true,
+}: Props) {
   const { config } = useSession()
   const minLength = config?.minPasswordLength ?? 12
   const [password, setPassword] = useState('')
@@ -47,7 +56,7 @@ export function NewPasswordForm({ who, submitLabel, onSubmit, busy, error }: Pro
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           error={tried && !check.ok ? check.messages[0] : undefined}
-          autoFocus
+          autoFocus={autoFocus}
         />
         <StrengthMeter score={score} variant="full" />
       </div>

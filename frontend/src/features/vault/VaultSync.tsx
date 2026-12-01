@@ -5,6 +5,7 @@
 import { useEffect } from 'react'
 import { useSession, useVault } from '@/session/hooks'
 import { loadVault, syncVault, vaultStore } from '@/vault/vault'
+import { refreshPendingRecoveries } from '@/features/admin/pending-recoveries'
 import { refreshTrashCount } from './trash-count'
 
 const SYNC_EVERY_MS = 60_000
@@ -17,6 +18,7 @@ export function VaultSync() {
     if (status === 'unlocked' && vault.status === 'idle') {
       loadVault().catch(() => undefined)
       void refreshTrashCount()
+      void refreshPendingRecoveries() // admins only
     }
   }, [status, vault.status])
 
