@@ -33,6 +33,11 @@ export type SessionState = {
   user: UserBrief | null
   config: PublicConfig | null
   signedOutReason: SignedOutReason | null
+  /**
+   * Who was signed in before an idle or remote sign-out, so sign-in can say "Welcome back, Ama".
+   * Memory only: gone after a reload.
+   */
+  lastUser: UserBrief | null
 }
 
 export const sessionStore = createStore<SessionState>({
@@ -40,6 +45,7 @@ export const sessionStore = createStore<SessionState>({
   user: null,
   config: null,
   signedOutReason: null,
+  lastUser: null,
 })
 
 let vaultKey: VaultKey | null = null
@@ -129,11 +135,25 @@ export function lock() {
   sessionStore.set({ status: 'locked' })
 }
 
+/** Reasons where the same person will most likely sign straight back in. */
+const WELCOME_BACK: (SignedOutReason | null)[] = ['idle', 'session-ended', 'password-changed']
+
 export function markSignedOut(reason: SignedOutReason | null, opts: { broadcast?: boolean } = {}) {
   dropKey()
   csrf.set(null)
-  sessionStore.set({ status: 'signed-out', user: null, signedOutReason: reason })
+  const { user, lastUser } = sessionStore.get()
+  sessionStore.set({
+    status: 'signed-out',
+    user: null,
+    signedOutReason: reason,
+    lastUser: WELCOME_BACK.includes(reason) ? (user ?? lastUser) : null,
+  })
   if (opts.broadcast !== false && reason) channel?.postMessage({ type: 'signed-out', reason })
+}
+
+/** "Not you?" on the sign-in page. */
+export function forgetLastUser() {
+  sessionStore.set({ lastUser: null, signedOutReason: null })
 }
 
 export async function signOut(reason: SignedOutReason = 'signed-out') {
