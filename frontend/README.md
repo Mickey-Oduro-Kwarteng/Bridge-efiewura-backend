@@ -47,12 +47,17 @@ src/
   crypto/     Argon2id (in a Web Worker), HKDF, AES-GCM envelopes, RSA-OAEP: the backend's reference, in TS
   passkey/    one interface; real (@simplewebauthn/browser + PRF) and mock implementations
   session/    who is signed in, vault key (memory only), idle sign-out, React hooks
-  vault/      decrypted items in memory, sync by revision, conflicts, trash
+  vault/      decrypted items in memory, sync by revision, conflicts, trash, password health
   flows/      every user flow as plain functions: sign-in, sign-up, recovery x3, devices,
-              step-up, password change, admin. Pages call these.
+              step-up, password change, admin. Pages call these, never fetch directly.
   mocks/      the mock API: every endpoint, same rules and error codes as the backend
+  styles/     design tokens (Tailwind @theme) and base styles; fonts are bundled
+  brand/      logo, artwork, site logos (bundled Simple Icons, matched from the URL in the browser)
+  ui/         building blocks: buttons, fields, dialogs, toasts, chips, tabs… (import from '@/ui')
+  features/   pieces shared by pages: step-up dialog, mock Face ID sheet, clipboard, vault sync…
+  layouts/    sign-in layout (the card) and the app shell (blue sidebar, sheet, phone tab bar)
+  pages/      one folder per screen
   router/     routes, guards, paths (including the ones the backend's emails link to)
-  pages/      (waiting for the design)
 ```
 
 Rules the code keeps:
@@ -62,11 +67,25 @@ Rules the code keeps:
   After a reload the session survives but the vault is locked: sign in again to open it.
 - Switch on error `code`, never on `message`. Server messages can be shown as they are.
 - Sensitive actions go through `withStepUp`, which runs the Face ID check when the server asks for one.
+- No source file over 250 lines (tests excepted). Accessibility: `/dev/ui` and every page pass axe (WCAG 2.1 AA).
 
 ## Connecting the real backend
 
-1. Backend `.env`: `WEB_ORIGIN` must list the exact address the app is opened at, port included, since
-   passkeys check it. If the port moves, list a few: `http://localhost:5173,http://localhost:5174,http://localhost:5175`.
-   The first one is used in email links.
-2. Here: `VITE_API_MOCK=false`, `VITE_PASSKEY=real`, then `pnpm dev`. Requests go through the dev proxy, so there's no CORS to set up.
-3. Walk the eight steps in the backend's `docs/DEMO.md`.
+Nothing in the code changes: the flows call the same endpoints the mock answers.
+
+1. **Database.** PostgreSQL 13+ with a `gatehouse` database and user matching `DATABASE_URL` in the backend's
+   `.env` (`createdb gatehouse`, see the backend README).
+2. **Backend `.env`** (copy `../.env.example`):
+   - `SERVER_SECRET`: 32+ random characters.
+   - `WEB_ORIGIN`: the exact address the app is opened at, port included, because passkeys check it. Vite picks
+     the next free port, so list a few: `http://localhost:5173,http://localhost:5174,http://localhost:5175`.
+     The first one is used in email links, so put the port you actually use first.
+   - `DEV_INBOX=true` (development only) so the "Open the email (development only)" button works.
+   - Full recovery (lost password and devices) also needs the recovery-key service: `npm run recovery-key:generate`
+     and `RECOVERY_SERVICE_*` (see the backend README).
+3. **Start the backend:** `npm run start:dev` in `../` (migrations run on boot). Check
+   http://localhost:3000/api/v1/health/ready.
+4. **Here,** in `.env.local`: `VITE_API_MOCK=false` and `VITE_PASSKEY=real`, then `pnpm dev`. Requests go through
+   the dev proxy, so there's no CORS to set up. Open it at `http://localhost:<port>`, not 127.0.0.1.
+5. **First admin:** sign up as yourself, set up Face ID, then `npm run make-admin -- you@thebridge.com` in `../`.
+6. Walk the eight steps in the backend's `docs/DEMO.md`.

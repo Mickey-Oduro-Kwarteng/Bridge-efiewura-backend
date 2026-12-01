@@ -100,9 +100,12 @@ export const mockAuthenticator: PasskeyAuthenticator = {
     const rpId = options.rp.id ?? 'localhost'
     const answer = await prompt({ kind: 'register', userName: options.user.name, rpId })
     if (answer === 'cancel') throw new PasskeyCancelledError()
+    // A phone or security key is another device: it isn't this one's list, and lives elsewhere.
+    const otherDevice = options.hints?.some((h) => h === 'hybrid' || h === 'security-key') ?? false
     const excluded = new Set((options.excludeCredentials ?? []).map((c) => c.id))
     const known = mockCredentials.all().find((c) => excluded.has(c.id))
-    if (known) throw new PasskeyUnavailableError('This device is already registered.')
+    if (known && !otherDevice)
+      throw new PasskeyUnavailableError('This device is already registered.')
 
     const cred: MockCredential = {
       id: b64url.encode(randomBytes(16)),
@@ -113,13 +116,13 @@ export const mockAuthenticator: PasskeyAuthenticator = {
       prfSecret: b64.encode(randomBytes(32)),
       createdAt: new Date().toISOString(),
     }
-    if (answer !== 'fail') mockCredentials.add(cred)
+    if (answer !== 'fail' && !otherDevice) mockCredentials.add(cred)
     return {
       response: {
         id: cred.id,
         rawId: cred.id,
         type: 'public-key',
-        authenticatorAttachment: 'platform',
+        authenticatorAttachment: otherDevice ? 'cross-platform' : 'platform',
         clientExtensionResults: {},
         response: {
           clientDataJSON: clientData('webauthn.create', options.challenge),

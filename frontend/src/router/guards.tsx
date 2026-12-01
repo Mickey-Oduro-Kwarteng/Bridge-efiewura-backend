@@ -7,6 +7,9 @@
  */
 import type { ReactNode } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
+import { AuthLayout } from '@/layouts/auth/AuthLayout'
+import UnsupportedPage from '@/pages/errors/UnsupportedPage'
+import { passkeysSupported } from '@/passkey'
 import { useSession } from '@/session/hooks'
 import { LoadingState } from '@/ui'
 import { paths } from './paths'
@@ -60,4 +63,16 @@ export function HomeRedirect() {
   if (status === 'unlocked') return <Navigate to={paths.vault} replace />
   if (status === 'enrolling') return <Navigate to={paths.setupDevice} replace />
   return <Navigate to={paths.signIn} replace />
+}
+
+/** Every page that needs Face ID: a browser without passkeys gets an explanation instead. */
+export function PasskeyGate() {
+  if (!passkeysSupported()) {
+    return (
+      <AuthLayout>
+        <UnsupportedPage />
+      </AuthLayout>
+    )
+  }
+  return <Outlet />
 }

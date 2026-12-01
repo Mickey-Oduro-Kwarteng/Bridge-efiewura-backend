@@ -8,7 +8,8 @@ import { useNavigate } from 'react-router'
 import { api } from '@/api/endpoints'
 import { Button } from '@/ui'
 
-export function DevInboxLink({ email }: { email: string }) {
+/** `linkPath`: open the newest link to this page (e.g. /recover/full), not just any emailed link. */
+export function DevInboxLink({ email, linkPath }: { email: string; linkPath?: string }) {
   const navigate = useNavigate()
   const [note, setNote] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -19,8 +20,11 @@ export function DevInboxLink({ email }: { email: string }) {
     setNote(null)
     try {
       const mails = await api.system.devInbox() // newest first
-      const mail = mails.find((m) => m.to.toLowerCase() === email.toLowerCase())
-      const link = mail?.text.match(/https?:\/\/\S+token=\S+/)?.[0]
+      const links = mails
+        .filter((m) => m.to.toLowerCase() === email.toLowerCase())
+        .map((m) => m.text.match(/https?:\/\/\S+token=\S+/)?.[0])
+        .filter((l): l is string => !!l)
+      const link = links.find((l) => !linkPath || new URL(l).pathname === linkPath)
       if (!link) return setNote('No email for this address yet.')
       const url = new URL(link)
       navigate(url.pathname + url.search)

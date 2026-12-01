@@ -23,7 +23,7 @@
   /* ink and surfaces */
   --color-ink: #0a0f2e;
   --color-ink-2: #434a69;
-  --color-muted: #737a99;
+  --color-muted: #646b89; /* 4.5:1+ on every background (WCAG AA) */
   --color-line: #eceff5;
   --color-edge: #e3e7f0;
   --color-hover: #f4f6fb;
@@ -34,9 +34,9 @@
   --color-silver: #c3c6cf;
 
   /* status */
-  --color-ok: #0f8a5a;
+  --color-ok: #0b7a50; /* AA on white and on ok-soft */
   --color-ok-soft: #e4f6ee;
-  --color-warn: #a86c00;
+  --color-warn: #946000; /* AA on white and on warn-soft */
   --color-warn-soft: #fff3d9;
   --color-bad: #c42f38;
   --color-bad-soft: #fde9eb;

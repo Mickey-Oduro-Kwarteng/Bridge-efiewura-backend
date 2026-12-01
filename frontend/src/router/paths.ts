@@ -25,6 +25,7 @@ export const paths = {
   generator: '/generator',
   account: '/account',
   accountDevices: '/account/devices',
+  accountAddDevice: '/account/devices/add',
   accountPassword: '/account/password',
   accountSessions: '/account/sessions',
   accountActivity: '/account/activity',

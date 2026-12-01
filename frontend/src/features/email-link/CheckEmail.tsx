@@ -17,9 +17,11 @@ type Props = {
   onResend(): Promise<void>
   /** Footer action, e.g. "Use another email". */
   footer?: ReactNode
+  /** Development only: which page the emailed link opens. */
+  linkPath?: string
 }
 
-export function CheckEmail({ email, onResend, footer }: Props) {
+export function CheckEmail({ email, onResend, footer, linkPath }: Props) {
   const [sentAt, setSentAt] = useState(() => Date.now())
   const [now, setNow] = useState(() => Date.now())
   const left = Math.max(0, WAIT_SECONDS * 1000 - (now - sentAt))
@@ -88,7 +90,7 @@ export function CheckEmail({ email, onResend, footer }: Props) {
         {!resend.busy && <RotateCw />}
         {left > 0 ? `Send again in ${formatClock(left)}` : 'Send again'}
       </Button>
-      <DevInboxLink email={email} />
+      <DevInboxLink email={email} linkPath={linkPath} />
     </AuthPanel>
   )
 }

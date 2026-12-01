@@ -1,19 +1,19 @@
 /** Signed-in pages, inside the app shell. Admin pages are in admin.tsx. */
-import type { RouteObject } from 'react-router'
+import { Navigate, type RouteObject } from 'react-router'
 import { AppShell } from '@/layouts'
+import AccountPage from '@/pages/account/AccountPage'
+import AddDevicePage from '@/pages/account/AddDevicePage'
+import ChangePasswordPage from '@/pages/account/ChangePasswordPage'
 import GeneratorPage from '@/pages/generator/GeneratorPage'
 import ItemPage from '@/pages/item/ItemPage'
 import { AddItemPage, EditItemPage } from '@/pages/item-form/ItemFormPage'
-import { AppPlaceholder } from '@/pages/Placeholder'
 import TrashPage from '@/pages/trash/TrashPage'
 import VaultPage from '@/pages/vault/VaultPage'
 import { RequireUnlocked } from '../guards'
 import { paths } from '../paths'
 import { adminRoutes } from './admin'
 
-const p = (title: string, does: string, flows: string[], phase: number) => (
-  <AppPlaceholder title={title} does={does} flows={flows} phase={phase} />
-)
+const toAccount = <Navigate to={paths.account} replace />
 
 export const appRoutes: RouteObject[] = [
   {
@@ -28,51 +28,13 @@ export const appRoutes: RouteObject[] = [
           { path: `${paths.vault}/items/:id/edit`, element: <EditItemPage /> },
           { path: paths.generator, element: <GeneratorPage /> },
           { path: paths.trash, element: <TrashPage /> },
-          {
-            path: paths.account,
-            element: p(
-              'Account & security',
-              'Devices, master password, sessions, activity.',
-              ['myAccount()'],
-              4,
-            ),
-          },
-          {
-            path: paths.accountDevices,
-            element: p(
-              'Devices',
-              'Add, rename, remove (never the last).',
-              ['listDevices()', 'registerDevice()', 'renameDevice()', 'removeDevice()'],
-              4,
-            ),
-          },
-          {
-            path: paths.accountPassword,
-            element: p(
-              'Change master password',
-              'Current + new password.',
-              ['changeMasterPassword()', 'checkMasterPassword()'],
-              4,
-            ),
-          },
-          {
-            path: paths.accountSessions,
-            element: p(
-              'Sessions',
-              'Where you are signed in; end one, or sign out everywhere.',
-              ['listSessions()', 'endSession()', 'signOutEverywhere()'],
-              4,
-            ),
-          },
-          {
-            path: paths.accountActivity,
-            element: p(
-              'My activity',
-              'Sign-ins, failures, device and password changes.',
-              ['myActivity()'],
-              4,
-            ),
-          },
+          { path: paths.account, element: <AccountPage /> },
+          { path: paths.accountPassword, element: <ChangePasswordPage /> },
+          { path: paths.accountAddDevice, element: <AddDevicePage /> },
+          // Devices, sessions and activity are sections of the account page.
+          { path: paths.accountDevices, element: toAccount },
+          { path: paths.accountSessions, element: toAccount },
+          { path: paths.accountActivity, element: toAccount },
           ...adminRoutes,
         ],
       },

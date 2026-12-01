@@ -11,10 +11,20 @@ let instance: Promise<PasskeyAuthenticator> | null = null
 
 export function getAuthenticator(): Promise<PasskeyAuthenticator> {
   instance ??=
-    env.passkey === 'real'
+    // Written out (not env.passkey) so a real-passkey build drops the mock.
+    import.meta.env.VITE_PASSKEY === 'real'
       ? import('./real').then((m) => m.realAuthenticator)
       : import('./mock').then((m) => m.mockAuthenticator)
   return instance
+}
+
+/**
+ * Can this browser do passkeys at all? (Very old browsers and some in-app browsers can't.)
+ * The mock always can. Synchronous, so the router can check it before showing a page.
+ */
+export function passkeysSupported(): boolean {
+  if (env.passkey === 'mock') return true
+  return typeof window !== 'undefined' && typeof window.PublicKeyCredential === 'function'
 }
 
 /** Tests swap in an authenticator directly. */

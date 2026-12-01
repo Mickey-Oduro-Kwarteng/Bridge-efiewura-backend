@@ -47,6 +47,7 @@ export default function SignUpPage() {
       <CheckEmail
         email={email.trim().toLowerCase()}
         onResend={() => startSignup(name, email).then(() => undefined)}
+        linkPath={paths.signUpConfirm}
         footer={
           <button
             type="button"

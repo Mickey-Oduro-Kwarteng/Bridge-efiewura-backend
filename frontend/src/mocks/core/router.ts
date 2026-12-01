@@ -93,7 +93,10 @@ async function handle(
       params,
       query: url.searchParams,
       origin: url.origin,
-      userAgent: request.headers.get('user-agent') ?? 'Mock browser',
+      // The worker doesn't always pass the header on; the page's own user agent is the same browser.
+      userAgent:
+        request.headers.get('user-agent') ??
+        (typeof navigator !== 'undefined' ? navigator.userAgent : 'Mock browser'),
       session: resolved?.session as MSession,
       user: resolved?.user as MUser,
       setCookie: (token) => {

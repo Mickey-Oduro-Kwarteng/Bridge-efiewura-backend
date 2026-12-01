@@ -6,6 +6,7 @@ import { Link, useLocation } from 'react-router'
 import { Logo, LogoBars } from '@/brand'
 import { cn } from '@/lib/cn'
 import { paths } from '@/router/paths'
+import { usePendingRecoveries } from '@/features/admin/pending-recoveries'
 import { useTrashCount } from '@/features/vault/trash-count'
 import { useSession, useVault } from '@/session/hooks'
 import { FADE } from './fade'
@@ -22,6 +23,7 @@ export function Sidebar() {
   const vault = useVault()
   const vaultCount = vault.status === 'ready' ? vault.items.length : undefined
   const trashCount = useTrashCount() || undefined // hidden at 0
+  const pending = usePendingRecoveries()?.length
 
   return (
     <aside
@@ -41,10 +43,11 @@ export function Sidebar() {
       <div className="relative flex h-full w-[268px] flex-none flex-col gap-[22px] px-3 pt-[18px] pb-3.5">
         <Link
           to={paths.vault}
-          aria-label="Efiewura: go to the vault"
-          className="rounded-control flex h-10 items-center pl-[9px]"
+          className="rounded-control flex h-10 items-center pl-[9px] focus-visible:outline-white"
         >
           <Logo tone="white" wordmarkClassName={FADE} />
+          {/* The visible "Bridge Efiewura" plus where it goes (speech users say what they see). */}
+          <span className="sr-only">, go to the vault</span>
         </Link>
 
         <nav aria-label="Pages" className="grid gap-[3px]">
@@ -68,7 +71,12 @@ export function Sidebar() {
                 />
               </div>
               {ADMIN_NAV.map((item) => (
-                <SideNavLink key={item.id} item={item} active={item.match(pathname)} />
+                <SideNavLink
+                  key={item.id}
+                  item={item}
+                  active={item.match(pathname)}
+                  badge={item.id === 'recoveries' ? pending : undefined}
+                />
               ))}
             </>
           )}
