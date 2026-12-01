@@ -3,6 +3,7 @@
  * Ticks once a second while mounted.
  */
 import { useEffect, useState } from 'react'
+import { formatClock } from '@/lib/time'
 import { getLastActivity } from '@/session/idle'
 import { useSession } from '@/session/hooks'
 
@@ -13,13 +14,6 @@ export type AutoLock = {
   fraction: number
   /** "8:12" */
   label: string
-}
-
-export function formatClock(ms: number): string {
-  const total = Math.max(0, Math.ceil(ms / 1000))
-  const m = Math.floor(total / 60)
-  const s = total % 60
-  return `${m}:${String(s).padStart(2, '0')}`
 }
 
 export function useAutoLock(): AutoLock {

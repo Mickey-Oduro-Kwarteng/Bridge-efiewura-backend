@@ -4,7 +4,7 @@
  */
 import { useEffect, useState, type ReactNode } from 'react'
 import { MailCheck, RotateCw } from 'lucide-react'
-import { formatClock } from '@/features/auto-lock/useAutoLock'
+import { formatClock } from '@/lib/time'
 import { useAction } from '@/lib/use-action'
 import { AuthPanel } from '@/layouts'
 import { BigIcon, Button, Notice, toast } from '@/ui'
