@@ -38,6 +38,8 @@ export type SessionState = {
    * Memory only: gone after a reload.
    */
   lastUser: UserBrief | null
+  /** When the vault was last opened (ms), for "signed in 9:41". */
+  unlockedAt: number | null
 }
 
 export const sessionStore = createStore<SessionState>({
@@ -46,6 +48,7 @@ export const sessionStore = createStore<SessionState>({
   config: null,
   signedOutReason: null,
   lastUser: null,
+  unlockedAt: null,
 })
 
 let vaultKey: VaultKey | null = null
@@ -119,7 +122,7 @@ export async function bootstrap() {
 
 export function markUnlocked(user: UserBrief, key: VaultKey) {
   setKey(key)
-  sessionStore.set({ status: 'unlocked', user, signedOutReason: null })
+  sessionStore.set({ status: 'unlocked', user, signedOutReason: null, unlockedAt: Date.now() })
 }
 
 /** Between an enrol session and a registered passkey (sign-up, device or full recovery). */
