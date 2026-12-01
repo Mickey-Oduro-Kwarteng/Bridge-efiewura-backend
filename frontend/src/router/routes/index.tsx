@@ -1,15 +1,16 @@
-/** The app's routes. Guards are final; pages are filled in phase by phase. */
+/** The app's routes. */
 import { lazy, Suspense } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router'
 import { AuthLayout } from '@/layouts'
-import { AuthPlaceholder } from '@/pages/Placeholder'
+import NotFoundPage from '@/pages/errors/NotFoundPage'
+import UnsupportedPage from '@/pages/errors/UnsupportedPage'
 import { LoadingState } from '@/ui'
-import { HomeRedirect } from '../guards'
+import { HomeRedirect, PasskeyGate } from '../guards'
 import { paths } from '../paths'
 import { appRoutes } from './app'
-import { publicRoutes } from './public'
+import { notMeRoute, publicRoutes } from './public'
 
-// Development only: a gallery of every building block. Not in production builds.
+// Development only: the building-block gallery, and a preview of the "unsupported browser" page.
 const UiGallery = import.meta.env.DEV ? lazy(() => import('@/pages/dev/UiGallery')) : null
 const devRoutes: RouteObject[] = UiGallery
   ? [
@@ -21,28 +22,23 @@ const devRoutes: RouteObject[] = UiGallery
           </Suspense>
         ),
       },
+      {
+        path: '/dev/unsupported',
+        element: (
+          <AuthLayout>
+            <UnsupportedPage />
+          </AuthLayout>
+        ),
+      },
     ]
   : []
 
 export const router = createBrowserRouter([
-  { path: paths.root, element: <HomeRedirect /> },
-  ...publicRoutes,
-  ...appRoutes,
-  ...devRoutes,
   {
-    element: <AuthLayout />,
-    children: [
-      {
-        path: '*',
-        element: (
-          <AuthPlaceholder
-            title="Page not found"
-            does="This page doesn't exist."
-            flows={[]}
-            phase={6}
-          />
-        ),
-      },
-    ],
+    element: <PasskeyGate />,
+    children: [{ path: paths.root, element: <HomeRedirect /> }, ...publicRoutes, ...appRoutes],
   },
+  notMeRoute,
+  ...devRoutes,
+  { element: <AuthLayout />, children: [{ path: '*', element: <NotFoundPage /> }] },
 ])
