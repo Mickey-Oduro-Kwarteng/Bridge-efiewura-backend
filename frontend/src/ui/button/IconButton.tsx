@@ -31,7 +31,7 @@ export function IconButton({
         size === 'md' ? 'size-9 [&_svg]:size-[18px]' : 'size-8 [&_svg]:size-[17px]',
         tone === 'default'
           ? 'text-muted hover:bg-hover hover:text-ink'
-          : 'text-white/70 hover:bg-white/10 hover:text-white',
+          : 'text-white/70 hover:bg-white/10 hover:text-white focus-visible:outline-white',
         className,
       )}
       {...rest}

@@ -11,7 +11,10 @@ export { PasswordField } from './field/PasswordField'
 export { TextArea } from './field/TextArea'
 export { TextField, type TextFieldProps } from './field/TextField'
 
+export { Segmented } from './controls/Segmented'
+export { Select } from './controls/Select'
 export { Slider } from './controls/Slider'
+export { Tabs } from './controls/Tabs'
 export { Toggle } from './controls/Toggle'
 
 export { StrengthMeter } from './strength/StrengthMeter'
