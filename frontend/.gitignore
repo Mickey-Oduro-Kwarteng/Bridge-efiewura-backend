@@ -27,3 +27,6 @@ dist-ssr
 .env
 .env.*
 !.env.example
+
+# local notes for AI handoff, not shared
+HANDOFF.md
