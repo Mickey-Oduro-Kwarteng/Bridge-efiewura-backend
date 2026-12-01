@@ -19,6 +19,8 @@ export const paths = {
   // signed in
   vault: '/vault',
   vaultAdd: '/vault/add',
+  vaultItem: (id: string) => `/vault/items/${encodeURIComponent(id)}`,
+  vaultEdit: (id: string) => `/vault/items/${encodeURIComponent(id)}/edit`,
   trash: '/vault/trash',
   generator: '/generator',
   account: '/account',
