@@ -6,6 +6,7 @@ import { Link, useLocation } from 'react-router'
 import { Logo, LogoBars } from '@/brand'
 import { cn } from '@/lib/cn'
 import { paths } from '@/router/paths'
+import { useTrashCount } from '@/features/vault/trash-count'
 import { useSession, useVault } from '@/session/hooks'
 import { FADE } from './fade'
 import { LockBox } from './LockBox'
@@ -20,6 +21,7 @@ export function Sidebar() {
   const { user } = useSession()
   const vault = useVault()
   const vaultCount = vault.status === 'ready' ? vault.items.length : undefined
+  const trashCount = useTrashCount() || undefined // hidden at 0
 
   return (
     <aside
@@ -51,7 +53,9 @@ export function Sidebar() {
               key={item.id}
               item={item}
               active={item.match(pathname)}
-              count={item.id === 'vault' ? vaultCount : undefined}
+              count={
+                item.id === 'vault' ? vaultCount : item.id === 'trash' ? trashCount : undefined
+              }
             />
           ))}
           {user?.role === 'admin' && (
