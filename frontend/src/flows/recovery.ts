@@ -141,6 +141,7 @@ export async function submitFullRecovery(token: string) {
 export async function pendingFullRecovery(): Promise<{
   requestId: string
   expiresAt: string
+  createdAt: string
 } | null> {
   const p = await secureStore.get<PendingFullRecovery>(PENDING_KEY)
   if (!p) return null
@@ -148,7 +149,7 @@ export async function pendingFullRecovery(): Promise<{
     await secureStore.delete(PENDING_KEY)
     return null
   }
-  return { requestId: p.requestId, expiresAt: p.expiresAt }
+  return { requestId: p.requestId, expiresAt: p.expiresAt, createdAt: p.createdAt }
 }
 
 export type FullRecoveryCheck = {

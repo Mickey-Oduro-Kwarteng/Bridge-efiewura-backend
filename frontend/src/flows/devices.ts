@@ -1,9 +1,11 @@
 /** Face ID devices: register (sign-up, recovery, add another), rename, remove. */
 import { api } from '@/api/endpoints'
-import type { Passkey } from '@/api/types'
+import type { Passkey, RegistrationOptions } from '@/api/types'
 import { randomBytes } from '@/crypto/encoding'
 import { seal, type VaultKey } from '@/crypto/gatehouse'
+import { describeUserAgent } from '@/lib/user-agent'
 import { getAuthenticator } from '@/passkey'
+import { requireVaultKey } from '@/session/session'
 import { withStepUp } from './step-up'
 
 export type RegisteredDevice = {
@@ -18,28 +20,19 @@ export type RegisteredDevice = {
 /** A sensible default name from the browser, e.g. "Chrome on Windows". */
 export function suggestDeviceName(): string {
   if (typeof navigator === 'undefined') return 'This device'
-  const ua = navigator.userAgent
-  const os = /Windows/.test(ua)
-    ? 'Windows'
-    : /iPhone|iPad/.test(ua)
-      ? 'iPhone'
-      : /Mac/.test(ua)
-        ? 'Mac'
-        : /Android/.test(ua)
-          ? 'Android'
-          : /Linux/.test(ua)
-            ? 'Linux'
-            : 'this device'
-  const browser = /Edg\//.test(ua)
-    ? 'Edge'
-    : /Chrome\//.test(ua)
-      ? 'Chrome'
-      : /Firefox\//.test(ua)
-        ? 'Firefox'
-        : /Safari\//.test(ua)
-          ? 'Safari'
-          : 'Browser'
-  return `${browser} on ${os}`
+  const { browser, os } = describeUserAgent(navigator.userAgent)
+  return `${browser} on ${os || 'this device'}`
+}
+
+/** Which kind of authenticator the browser should offer first. */
+export type DeviceKind = 'phone' | 'security-key' | 'this-device'
+
+type Hint = NonNullable<RegistrationOptions['hints']>[number]
+
+const HINTS: Record<DeviceKind, Hint> = {
+  phone: 'hybrid',
+  'security-key': 'security-key',
+  'this-device': 'client-device',
 }
 
 /**
@@ -50,11 +43,13 @@ export function suggestDeviceName(): string {
 export async function registerDevice(
   deviceName: string,
   vaultKey: VaultKey,
-  { preferPhone = false }: { preferPhone?: boolean } = {},
+  { preferPhone = false, kind }: { preferPhone?: boolean; kind?: DeviceKind } = {},
 ): Promise<RegisteredDevice> {
   return withStepUp(async () => {
     const options = await api.passkeys.registerOptions(deviceName)
-    if (preferPhone) options.hints = ['hybrid'] // the browser offers its phone (QR) option first
+    // The browser offers that kind first (e.g. the phone QR code).
+    if (kind) options.hints = [HINTS[kind]]
+    else if (preferPhone) options.hints = ['hybrid']
     const authenticator = await getAuthenticator()
     const { response, backupKey } = await authenticator.register(options)
     // The server requires a backup. Without a PRF key we seal it with a throwaway key: nobody
@@ -68,6 +63,10 @@ export async function registerDevice(
     return { passkey, hasRecoveryBackup: backupKey !== null }
   })
 }
+
+/** Adds another device while signed in (asks for a fresh Face ID check first). */
+export const addDevice = (deviceName: string, kind: DeviceKind) =>
+  registerDevice(deviceName.trim(), requireVaultKey(), { kind })
 
 export const listDevices = () => api.passkeys.list()
 
