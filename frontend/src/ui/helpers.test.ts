@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { formatClock } from '@/features/auto-lock/useAutoLock'
+import { formatClock } from '@/lib/time'
 import { initials } from '@/lib/initials'
 import { displayScore } from './strength/strength'
 import { toast, toastStore } from './toast/toast-store'

@@ -1,5 +1,6 @@
 /** The design system's building blocks. Import from '@/ui'. */
 export { Avatar } from './avatar/Avatar'
+export { Chip, type ChipTone } from './chip/Chip'
 export { Button } from './button/Button'
 export { IconButton } from './button/IconButton'
 export { buttonClass, type ButtonSize, type ButtonVariant } from './button/button-styles'
