@@ -11,11 +11,13 @@ type Props = {
   actions?: ReactNode
   /** Something above the title (a "← Vault" crumb). */
   crumb?: ReactNode
+  /** Off when a BackHeader above already has the sidebar toggle. */
+  toggle?: boolean
   className?: string
 }
 
 /** The page's title row. On desktop it starts with the sidebar's collapse/expand button. */
-export function PageHeader({ title, subtitle, actions, crumb, className }: Props) {
+export function PageHeader({ title, subtitle, actions, crumb, toggle = true, className }: Props) {
   const { collapsed } = useSidebar()
   return (
     <header
@@ -25,14 +27,16 @@ export function PageHeader({ title, subtitle, actions, crumb, className }: Props
         className,
       )}
     >
-      <IconButton
-        label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        aria-expanded={!collapsed}
-        onClick={toggleSidebar}
-        className="-ml-2 hidden! md:inline-grid!"
-      >
-        <PanelLeft />
-      </IconButton>
+      {toggle && (
+        <IconButton
+          label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-expanded={!collapsed}
+          onClick={toggleSidebar}
+          className="-ml-2 hidden! md:inline-grid!"
+        >
+          <PanelLeft />
+        </IconButton>
+      )}
       <div className="min-w-0 flex-1">
         {crumb}
         <h1 className="font-display text-[30px] leading-[1.1] font-extrabold tracking-[-0.8px]">

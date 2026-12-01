@@ -25,7 +25,7 @@ function TabLink({ tab, active }: { tab: Tab; active: boolean }) {
       to={byId(tab.id).to}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'relative grid min-w-14 justify-items-center gap-[3px] py-1.5 text-[10.5px] font-semibold transition-colors duration-250',
+        'rounded-control relative grid min-w-14 justify-items-center gap-[3px] py-1.5 text-[10.5px] font-semibold transition-colors duration-250 focus-visible:outline-white',
         active ? 'text-white' : 'text-white/65',
       )}
     >
@@ -72,7 +72,7 @@ export function TabBar() {
         to={paths.vaultAdd}
         aria-label="Add password"
         title="Add password"
-        className="border-brand text-brand shadow-raised -mt-[42px] grid size-[62px] place-items-center rounded-full border-[5px] bg-white"
+        className="border-brand text-brand shadow-raised -mt-[42px] grid size-[62px] place-items-center rounded-full border-[5px] bg-white focus-visible:outline-white"
       >
         <Plus aria-hidden="true" className="size-6" />
       </Link>

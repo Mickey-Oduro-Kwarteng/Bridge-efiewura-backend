@@ -6,7 +6,8 @@ type Props = {
   step?: { current: number; total: number; label: string }
   /** Above the title (a ScanBadge, a BigIcon…). */
   media?: ReactNode
-  title: ReactNode
+  /** The page's <h1>. Leave out only when the content brings its own <h1>. */
+  title?: ReactNode
   lead?: ReactNode
   /** 680px instead of 560px (recovery choices, longer forms). */
   wide?: boolean
@@ -45,14 +46,16 @@ export function AuthPanel({ step, media, title, lead, wide, centered, footer, ch
         </>
       )}
       {media}
-      <h1
-        className={cn(
-          'font-display mb-1.5 text-[26px] leading-[1.12] font-extrabold tracking-[-0.8px] md:text-[28px]',
-          media ? 'mt-[18px]' : undefined,
-        )}
-      >
-        {title}
-      </h1>
+      {title && (
+        <h1
+          className={cn(
+            'font-display mb-1.5 text-[26px] leading-[1.12] font-extrabold tracking-[-0.8px] md:text-[28px]',
+            media ? 'mt-[18px]' : undefined,
+          )}
+        >
+          {title}
+        </h1>
+      )}
       {lead && (
         <p className="text-ink-2 mb-4 text-sm leading-normal md:mb-5 md:text-[14.5px]">{lead}</p>
       )}

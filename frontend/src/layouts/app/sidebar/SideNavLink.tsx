@@ -21,7 +21,7 @@ export function SideNavLink({ item, active, count, badge }: Props) {
       title={item.label}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'rounded-control relative flex h-[42px] w-full items-center gap-3.5 overflow-hidden pl-4 text-[14.5px] whitespace-nowrap',
+        'rounded-control relative flex h-[42px] w-full items-center gap-3.5 overflow-hidden pl-4 text-[14.5px] whitespace-nowrap focus-visible:outline-white',
         // shrinks to an icon-sized pill in step with the sidebar's slow collapse
         'ease-slow transition-[width,background-color,color] duration-[750ms,200ms,200ms]',
         'group-data-[collapsed=true]/side:w-[52px]',
