@@ -15,11 +15,11 @@ import {
   passwordSetup,
   seal,
 } from '@/crypto/gatehouse'
-import { encryptItem } from '@/crypto/vault-item'
 import { createMockCredential, mockBackupKey, mockCredentials } from '@/passkey/mock'
 import { emptyDb, saveDb, uuid, type MockDb, type MUser } from './db'
 import { KDF_DEFAULTS } from './core/constants'
-import { SAMPLE_ITEMS, SEED_ACCOUNTS } from './seed-data'
+import { SEED_ACCOUNTS } from './seed-data'
+import { seedVault } from './seed-vault'
 
 export { SEED_ACCOUNTS }
 
@@ -96,19 +96,7 @@ export async function buildSeed(): Promise<MockDb> {
       lastUsedAt: daysAgo(1),
     })
 
-    for (const [i, data] of SAMPLE_ITEMS.entries()) {
-      user.vaultRevision += 1
-      db.items.push({
-        id: uuid(),
-        userId: user.id,
-        encryptedData: await encryptItem(vaultKey, data),
-        revision: user.vaultRevision,
-        deletedAt: null,
-        purgedAt: null,
-        createdAt: daysAgo(60 - i * 7),
-        updatedAt: daysAgo(30 - i * 5),
-      })
-    }
+    await seedVault(db, user, vaultKey)
     db.audit.push(
       {
         id: uuid(),
