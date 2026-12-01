@@ -42,8 +42,14 @@ export function RequireEnrolling({ children }: { children?: ReactNode }) {
 
 export function PublicOnly({ children }: { children?: ReactNode }) {
   const { status } = useSession()
+  const location = useLocation()
   if (status === 'loading') return <Splash />
-  if (status === 'unlocked') return <Navigate to={paths.vault} replace />
+  if (status === 'unlocked') {
+    // Back to the page that sent them to sign in, if any.
+    const from = (location.state as { from?: string } | null)?.from ?? ''
+    const safe = from.startsWith('/') && !from.startsWith('//') // never another site
+    return <Navigate to={safe ? from : paths.vault} replace />
+  }
   return children ?? <Outlet />
 }
 
