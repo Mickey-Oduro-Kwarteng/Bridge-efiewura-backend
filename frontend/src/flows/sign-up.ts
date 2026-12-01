@@ -42,9 +42,12 @@ export async function createAccount(
 }
 
 /** Registers Face ID on this device. After this the account works and the vault is open. */
-export async function finishSignup(deviceName: string): Promise<RegisteredDevice> {
+export async function finishSignup(
+  deviceName: string,
+  opts: { preferPhone?: boolean } = {},
+): Promise<RegisteredDevice> {
   const vaultKey = requireVaultKey()
-  const device = await registerDevice(deviceName, vaultKey)
+  const device = await registerDevice(deviceName, vaultKey, opts)
   const { user } = await api.auth.session()
   markUnlocked(user, vaultKey)
   return device

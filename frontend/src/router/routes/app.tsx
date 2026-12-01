@@ -1,7 +1,12 @@
 /** Signed-in pages, inside the app shell. Admin pages are in admin.tsx. */
 import type { RouteObject } from 'react-router'
 import { AppShell } from '@/layouts'
+import GeneratorPage from '@/pages/generator/GeneratorPage'
+import ItemPage from '@/pages/item/ItemPage'
+import { AddItemPage, EditItemPage } from '@/pages/item-form/ItemFormPage'
 import { AppPlaceholder } from '@/pages/Placeholder'
+import TrashPage from '@/pages/trash/TrashPage'
+import VaultPage from '@/pages/vault/VaultPage'
 import { RequireUnlocked } from '../guards'
 import { paths } from '../paths'
 import { adminRoutes } from './admin'
@@ -17,42 +22,12 @@ export const appRoutes: RouteObject[] = [
       {
         element: <AppShell />,
         children: [
-          {
-            path: paths.vault,
-            element: p(
-              'Vault',
-              'Your passwords: search, copy, and what needs attention.',
-              ['loadVault()', 'syncVault()', 'searchItems()', 'copySecret()'],
-              3,
-            ),
-          },
-          {
-            path: paths.vaultAdd,
-            element: p(
-              'Add password',
-              'One form for adding and editing.',
-              ['addItem()', 'generatePassword()'],
-              3,
-            ),
-          },
-          {
-            path: paths.generator,
-            element: p(
-              'Password generator',
-              'Length, character sets, copy.',
-              ['generatePassword()'],
-              3,
-            ),
-          },
-          {
-            path: paths.trash,
-            element: p(
-              'Trash',
-              'Restore, or delete for good; each item shows when it will be wiped.',
-              ['listTrash()', 'restoreItem()', 'deleteForever()'],
-              3,
-            ),
-          },
+          { path: paths.vault, element: <VaultPage /> },
+          { path: paths.vaultAdd, element: <AddItemPage /> },
+          { path: `${paths.vault}/items/:id`, element: <ItemPage /> },
+          { path: `${paths.vault}/items/:id/edit`, element: <EditItemPage /> },
+          { path: paths.generator, element: <GeneratorPage /> },
+          { path: paths.trash, element: <TrashPage /> },
           {
             path: paths.account,
             element: p(

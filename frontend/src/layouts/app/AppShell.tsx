@@ -4,6 +4,7 @@
  */
 import type { ReactNode } from 'react'
 import { Outlet } from 'react-router'
+import { VaultSync } from '@/features/vault/VaultSync'
 import { Sidebar } from './sidebar/Sidebar'
 import { TabBar } from './TabBar'
 
@@ -16,6 +17,7 @@ export function AppShell({ children }: { children?: ReactNode }) {
       >
         Skip to content
       </a>
+      <VaultSync />
       <Sidebar />
       <main className="flex min-w-0 flex-1 md:py-3 md:pr-3">
         <div

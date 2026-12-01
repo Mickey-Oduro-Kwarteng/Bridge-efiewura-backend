@@ -50,9 +50,11 @@ export function suggestDeviceName(): string {
 export async function registerDevice(
   deviceName: string,
   vaultKey: VaultKey,
+  { preferPhone = false }: { preferPhone?: boolean } = {},
 ): Promise<RegisteredDevice> {
   return withStepUp(async () => {
     const options = await api.passkeys.registerOptions(deviceName)
+    if (preferPhone) options.hints = ['hybrid'] // the browser offers its phone (QR) option first
     const authenticator = await getAuthenticator()
     const { response, backupKey } = await authenticator.register(options)
     // The server requires a backup. Without a PRF key we seal it with a throwaway key: nobody

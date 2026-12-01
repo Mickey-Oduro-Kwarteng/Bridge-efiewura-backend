@@ -2,6 +2,10 @@
 import type { RouteObject } from 'react-router'
 import { AuthLayout } from '@/layouts'
 import { AuthPlaceholder } from '@/pages/Placeholder'
+import SetupDevicePage from '@/pages/setup-device/SetupDevicePage'
+import SignInPage from '@/pages/sign-in/SignInPage'
+import ConfirmPage from '@/pages/sign-up/ConfirmPage'
+import SignUpPage from '@/pages/sign-up/SignUpPage'
 import { PublicOnly, RequireEnrolling } from '../guards'
 import { paths } from '../paths'
 
@@ -16,33 +20,9 @@ export const publicRoutes: RouteObject[] = [
       {
         element: <AuthLayout />,
         children: [
-          {
-            path: paths.signIn,
-            element: p(
-              'Sign in',
-              'Email and master password, then Face ID. Also re-opens a locked vault.',
-              ['signInPassword()', 'step.completeWithPasskey()'],
-              2,
-            ),
-          },
-          {
-            path: paths.signUp,
-            element: p(
-              'Create your vault',
-              'Name and work email; then "check your email".',
-              ['startSignup()'],
-              2,
-            ),
-          },
-          {
-            path: paths.signUpConfirm,
-            element: p(
-              'Create master password',
-              'Opened from the email link (?token=). Then Face ID set-up.',
-              ['checkSignupLink()', 'checkMasterPassword()', 'createAccount()'],
-              2,
-            ),
-          },
+          { path: paths.signIn, element: <SignInPage /> },
+          { path: paths.signUp, element: <SignUpPage /> },
+          { path: paths.signUpConfirm, element: <ConfirmPage /> },
           {
             path: paths.recover,
             element: p(
@@ -103,17 +83,7 @@ export const publicRoutes: RouteObject[] = [
     children: [
       {
         element: <AuthLayout />,
-        children: [
-          {
-            path: paths.setupDevice,
-            element: p(
-              'Set up Face ID',
-              'Name this device and register its passkey. Then the vault opens.',
-              ['suggestDeviceName()', 'finishSignup() / finishDeviceRecovery()'],
-              2,
-            ),
-          },
-        ],
+        children: [{ path: paths.setupDevice, element: <SetupDevicePage /> }],
       },
     ],
   },

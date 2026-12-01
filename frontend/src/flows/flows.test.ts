@@ -13,6 +13,7 @@ import { DB_KEY, loadDb, saveDb, type MockDb } from '@/mocks/db'
 import { handlers } from '@/mocks/handlers'
 import { setMockLatency } from '@/mocks/kit'
 import { buildSeed, SEED_ACCOUNTS } from '@/mocks/seed'
+import { SAMPLE_ITEMS } from '@/mocks/seed-data'
 import { setAuthenticator } from '@/passkey'
 import {
   mockAuthenticator,
@@ -111,7 +112,16 @@ describe('sign-in', () => {
     })
     expect(getVaultKey()).toHaveLength(32)
     await loadVault()
-    expect(sites()).toEqual(['AWS console', 'Figma', 'Mailchimp', 'Office Wi-Fi', 'Payroll (Sage)'])
+    expect(sites()).toEqual([
+      'AWS console',
+      'BluePOS merchant admin',
+      'Figma',
+      'GitHub',
+      'Mailchimp',
+      'Office Wi-Fi',
+      'Payroll (Sage)',
+      'SMS Blue gateway',
+    ])
   })
 
   it('the password alone opens nothing', async () => {
@@ -202,26 +212,28 @@ describe('vault', () => {
 
   it('adds, edits, trashes, restores and deletes for good', async () => {
     const added = await addItem({
-      site: 'GitHub',
-      url: 'https://github.com',
+      site: 'Notion',
+      url: 'https://notion.so',
       username: 'ama',
-      password: 'gh-pass',
+      password: 'nt-pass',
       notes: '',
     })
-    expect(sites()).toContain('GitHub')
-    const edited = await updateItem(added.id, { ...added.data!, password: 'new-gh-pass' })
+    expect(sites()).toContain('Notion')
+    const edited = await updateItem(added.id, { ...added.data!, password: 'new-nt-pass' })
     expect(edited.revision).toBeGreaterThan(added.revision)
 
     const { purgeAfter } = await trashItem(added.id)
     expect(new Date(purgeAfter).getTime()).toBeGreaterThan(Date.now() + 29 * 86_400_000)
-    expect(sites()).not.toContain('GitHub')
-    expect((await listTrash()).map((t) => t.data?.password)).toEqual(['new-gh-pass'])
+    expect(sites()).not.toContain('Notion')
+    const inTrash = await listTrash()
+    expect(inTrash.find((t) => t.id === added.id)?.data?.password).toBe('new-nt-pass')
+    expect(inTrash.map((t) => t.data?.site)).toEqual(expect.arrayContaining(['Dropbox', 'Trello'])) // seeded
 
     await restoreItem(added.id)
-    expect(sites()).toContain('GitHub')
+    expect(sites()).toContain('Notion')
     await trashItem(added.id)
     await deleteForever(added.id)
-    expect(await listTrash()).toEqual([])
+    expect((await listTrash()).some((t) => t.id === added.id)).toBe(false)
   })
 
   it('a save that lost a race shows both versions, and "keep mine" wins', async () => {
@@ -280,7 +292,7 @@ describe('Face ID step-up and account', () => {
     })
     await signIn(AMA.email, 'Mango-Harmattan-Drum-31')
     await loadVault()
-    expect(vaultStore.get().items).toHaveLength(5) // same vault key, everything still readable
+    expect(vaultStore.get().items).toHaveLength(SAMPLE_ITEMS.length) // same vault key, everything still readable
   })
 
   it('never removes the last device', async () => {
@@ -314,7 +326,7 @@ describe('recovery', () => {
     await signIn(AMA.email, 'Plantain-Sunrise-Kettle-64')
     await loadVault()
     expect(vaultStore.get().items.every((i) => i.data !== null)).toBe(true)
-    expect(vaultStore.get().items).toHaveLength(5)
+    expect(vaultStore.get().items).toHaveLength(SAMPLE_ITEMS.length)
   })
 
   it('lost device: emailed link + password, then a new device is registered', async () => {
@@ -332,7 +344,7 @@ describe('recovery', () => {
     expect(sessionStore.get().status).toBe('unlocked')
     expect((await listDevices()).map((d) => d.deviceName)).toEqual(["Ama's laptop", 'New phone'])
     await loadVault()
-    expect(vaultStore.get().items).toHaveLength(5)
+    expect(vaultStore.get().items).toHaveLength(SAMPLE_ITEMS.length)
   })
 
   it('lost both: an admin approves; this browser opens the vault key and sets a new password', async () => {
@@ -357,7 +369,7 @@ describe('recovery', () => {
     expect(sessionStore.get().status).toBe('unlocked')
     expect((await listDevices()).map((d) => d.deviceName)).toEqual(['Replacement laptop']) // old devices removed
     await loadVault()
-    expect(vaultStore.get().items).toHaveLength(5)
+    expect(vaultStore.get().items).toHaveLength(SAMPLE_ITEMS.length)
     expect(await pendingFullRecovery()).toBeNull()
   })
 

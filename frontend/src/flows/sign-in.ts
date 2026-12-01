@@ -15,8 +15,11 @@ import { markUnlocked, sessionStore } from '@/session/session'
 
 export type PasswordStep = {
   email: string
-  /** Face ID: finishes sign-in and opens the vault. Can be retried if cancelled. */
-  completeWithPasskey(): Promise<void>
+  /**
+   * Face ID: finishes sign-in and opens the vault. Can be retried if cancelled.
+   * `preferPhone` asks the browser for its "use a phone" (QR) option first.
+   */
+  completeWithPasskey(opts?: { preferPhone?: boolean }): Promise<void>
   /** Give up (e.g. "Use a different account"): forgets the key and ends the partial session. */
   cancel(): Promise<void>
 }
@@ -38,9 +41,10 @@ export async function signInPassword(emailInput: string, password: string): Prom
   let done = false
   return {
     email,
-    async completeWithPasskey() {
+    async completeWithPasskey({ preferPhone = false } = {}) {
       if (done) throw new Error('Already signed in.')
       const options = await api.auth.passkeyOptions()
+      if (preferPhone) options.hints = ['hybrid']
       const authenticator = await getAuthenticator()
       const { response } = await authenticator.authenticate(options)
       const result = await api.auth.passkey(response)
