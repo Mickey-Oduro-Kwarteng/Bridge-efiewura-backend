@@ -80,6 +80,14 @@ export async function request<T>(
   }
 
   if (!res.ok) {
+    // Real API errors are always JSON. Anything else came from in front of it (the dev proxy with
+    // the backend down, a gateway, a static server): say it can't be reached, not "something went wrong".
+    if (
+      !res.headers.get('content-type')?.includes('json') &&
+      (res.status === 404 || res.status >= 500)
+    ) {
+      throw ApiError.network(new Error(`HTTP ${res.status} without an API response`))
+    }
     const error = ApiError.from(res.status, data)
     if (error.code === 'NOT_SIGNED_IN') {
       csrfToken = null

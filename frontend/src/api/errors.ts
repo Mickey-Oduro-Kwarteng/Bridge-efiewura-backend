@@ -55,7 +55,7 @@ export type ApiErrorCode = (typeof API_ERROR_CODES)[number]
 
 /** Messages for errors the server didn't explain (no body, network down, rate limit). */
 const FALLBACK_MESSAGES: Partial<Record<ApiErrorCode, string>> = {
-  NETWORK: "Can't reach Gatehouse. Check your connection and try again.",
+  NETWORK: "Can't reach Efiewura. Check your connection and try again.",
   UNKNOWN: 'Something went wrong. Try again.',
   RATE_LIMITED: 'Too many requests. Wait a moment and try again.',
   VALIDATION: 'Some details are not valid. Check them and try again.',
