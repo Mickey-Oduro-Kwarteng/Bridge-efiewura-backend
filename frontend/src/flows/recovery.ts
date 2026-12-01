@@ -103,8 +103,10 @@ export async function verifyDeviceRecovery(
 }
 
 /** Registers this device after device or full recovery. Then the person is signed in. */
-export const finishDeviceRecovery = (deviceName: string): Promise<RegisteredDevice> =>
-  finishSignup(deviceName)
+export const finishDeviceRecovery = (
+  deviceName: string,
+  opts: { preferPhone?: boolean } = {},
+): Promise<RegisteredDevice> => finishSignup(deviceName, opts)
 
 // ---------- 3. full recovery ----------
 
