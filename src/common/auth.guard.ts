@@ -12,9 +12,10 @@ import { Reflector } from '@nestjs/core';
 import { ApiCookieAuth, ApiHeader } from '@nestjs/swagger';
 import { ApiErrors } from './api-docs';
 import type { Request } from 'express';
-import { SessionStage } from '../entities';
+import { SessionStage } from '../models';
 import { AppError } from './errors';
-import { ResolvedSession, SESSION_COOKIE, SessionsService } from './sessions.service';
+import { ResolvedSession, SessionsService } from '../services/sessions.service';
+import { SESSION_COOKIE } from './session-cookie';
 import { safeEqual } from './util';
 
 const STAGES_KEY = 'gh:stages';
@@ -27,9 +28,8 @@ export type AuthedRequest = Request & { auth: ResolvedSession };
 
 /**
  * Requires a session at one of the given stages.
- *  - 'full'    both factors passed (SR-02)
- *  - 'partial' password passed, passkey still needed
- *  - 'enrol'   just signed up, may only register the first passkey
+ *  - 'full'    both factors passed (SR-02), or sign-up just completed
+ *  - 'partial' password passed, emailed code still needed
  */
 export function RequireSession(...stages: SessionStage[]) {
   return applyDecorators(
@@ -45,7 +45,7 @@ export function RequireAdmin() {
   return applyDecorators(RequireSession('full'), SetMetadata(ADMIN_KEY, true), ApiErrors('FORBIDDEN'));
 }
 
-/** SR-09: a full session whose Face ID check is at most 5 minutes old (POST /account/step-up/* refreshes it). */
+/** SR-09: a full session whose last emailed-code check is at most 5 minutes old (POST /account/step-up/* refreshes it). */
 export function RequireStepUp() {
   return applyDecorators(SetMetadata(STEP_UP_KEY, true), ApiErrors('STEP_UP_REQUIRED'));
 }
@@ -87,7 +87,7 @@ export class SessionGuard implements CanActivate {
     const stepUp = this.reflector.getAllAndOverride<boolean>(STEP_UP_KEY, [ctx.getHandler(), ctx.getClass()]) ?? false;
     const at = resolved.session.stepUpAt?.getTime() ?? 0;
     if (stepUp && Date.now() - at > STEP_UP_MINUTES * 60_000) {
-      throw new AppError(HttpStatus.FORBIDDEN, 'STEP_UP_REQUIRED', 'Confirm with Face ID to continue.');
+      throw new AppError(HttpStatus.FORBIDDEN, 'STEP_UP_REQUIRED', 'Confirm with the code we email you to continue.');
     }
 
     await this.sessions.touch(resolved.session);

@@ -1,14 +1,13 @@
 /**
  * The local test page's browser crypto (dev-test-page/gh-crypto.js) must match the frontend contract
  * exactly: same proof for the same password, envelopes readable both ways, a working company copy,
- * and a full sign-up / sign-in / recovery against the real API.
+ * and a full sign-up / sign-in against the real API.
  */
 import { constants, generateKeyPairSync, privateDecrypt, randomBytes } from 'crypto';
 import { join } from 'path';
 import request from 'supertest';
 import * as clientRef from './helpers/client-crypto';
 import { api, startHarness } from './helpers/harness';
-import { SoftAuthenticator } from './helpers/soft-authenticator';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 (globalThis as Record<string, unknown>).hashwasm = require('hash-wasm');
@@ -51,7 +50,7 @@ describe('browser crypto against the real API', () => {
     await h?.close();
   });
 
-  it('signs up, signs in and recovers using only the page crypto', async () => {
+  it('signs up and signs in (password + emailed code) using only the page crypto', async () => {
     const email = `page.${randomBytes(3).toString('hex')}@thebridge.com`;
     const browser = request.agent(h.app.getHttpServer());
     const config = (await browser.get(api('/config')).expect(200)).body;
@@ -66,32 +65,16 @@ describe('browser crypto against the real API', () => {
       .send({ token, salt: pw.salt, kdfParams: pw.kdfParams, authProof: pw.authProof, wrappedKeyPw: await GH.seal(pw.wrapKey, vaultKey), wrappedKeyCompany: await GH.companyWrap(config.recoveryPublicKey, vaultKey) })
       .expect(201);
 
-    // The passkey's PRF output (here: random bytes standing in for Windows Hello's) wraps the backup.
-    const prfOutput = GH.randomBytes(32);
-    const device = new SoftAuthenticator('localhost', 'http://localhost:5173');
-    const o = await browser.post(api('/passkeys/register/options')).set('x-csrf-token', done.body.csrfToken).send({ deviceName: 'Windows Hello' }).expect(200);
-    const r = await browser
-      .post(api('/passkeys/register/verify'))
-      .set('x-csrf-token', done.body.csrfToken)
-      .send({ response: device.register(o.body), deviceName: 'Windows Hello', wrappedKeyPasskey: await GH.seal(await GH.passkeyWrapKey(prfOutput), vaultKey) })
-      .expect(201);
-    await browser.post(api('/vault/items')).set('x-csrf-token', r.body.csrfToken).send({ encryptedData: await GH.seal(vaultKey, '{"site":"Bank"}') }).expect(201);
+    await browser.post(api('/vault/items')).set('x-csrf-token', done.body.csrfToken).send({ encryptedData: await GH.seal(vaultKey, '{"site":"Bank"}') }).expect(201);
 
     // sign in again with the page crypto
     const b2 = request.agent(h.app.getHttpServer());
     const pre = await b2.post(api('/auth/prelogin')).send({ email }).expect(200);
     const pw2 = await GH.passwordMaterial('page password 12345', pre.body.salt, pre.body.kdfParams);
     const s1 = await b2.post(api('/auth/password')).send({ email, authProof: pw2.authProof }).expect(200);
-    const po = await b2.post(api('/auth/passkey/options')).set('x-csrf-token', s1.body.csrfToken).expect(200);
-    const s2 = await b2.post(api('/auth/passkey')).set('x-csrf-token', s1.body.csrfToken).send({ response: device.assert(po.body) }).expect(200);
+    const s2 = await b2.post(api('/auth/code')).set('x-csrf-token', s1.body.csrfToken).send({ code: h.lastCode(email) }).expect(200);
     const key2 = await GH.open(pw2.wrapKey, s2.body.vault.wrappedKeyPw);
     const items = (await b2.get(api('/vault/items')).expect(200)).body.items;
     expect(await GH.openText(key2, items[0].encryptedData)).toBe('{"site":"Bank"}');
-
-    // Face ID recovery: the same PRF output opens the backup
-    const ro = await b2.post(api('/recovery/passkey/options')).expect(200);
-    const rv = await b2.post(api('/recovery/passkey/verify')).send({ response: device.assert(ro.body) }).expect(200);
-    const recovered = await GH.open(await GH.passkeyWrapKey(prfOutput), rv.body.wrappedKeyPasskey);
-    expect(Buffer.from(recovered).equals(Buffer.from(vaultKey))).toBe(true);
   });
 });

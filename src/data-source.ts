@@ -2,7 +2,7 @@
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
 import { loadDotEnv } from './config/dotenv';
-import { ENTITIES } from './entities';
+import { ENTITIES } from './models';
 import { MIGRATIONS } from './migrations';
 
 loadDotEnv();

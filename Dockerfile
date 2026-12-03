@@ -2,6 +2,17 @@
 # Build:  docker build -t gatehouse-api .
 # Run:    see docker-compose.yml
 
+# ---- dev (local development only: docker-compose.dev.yml) ----
+# Runs from source with all dev tools, so the Face ID test page and npm scripts work.
+FROM node:22-bookworm-slim AS dev
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+ENV NODE_ENV=development
+EXPOSE 3000
+CMD ["npm", "run", "start:dev"]
+
 # ---- build ----
 FROM node:22-bookworm-slim AS build
 WORKDIR /app

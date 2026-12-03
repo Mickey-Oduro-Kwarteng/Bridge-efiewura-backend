@@ -1,12 +1,11 @@
 /* Gatehouse local test page. Plain browser JavaScript, no build step.
- * Everything secret (master password, vault key, passkey PRF output) stays in this page's memory.
+ * Everything secret (master password, vault key, recovery key pair) stays in this page's memory.
  * The server only ever receives proofs and ciphertext, exactly like the real frontend will. */
 (function () {
   'use strict';
-  const { startRegistration, startAuthentication, browserSupportsWebAuthn } = window.SimpleWebAuthnBrowser;
   const GH = window.GH;
   const $ = (id) => document.getElementById(id);
-  const state = { email: null, vaultKey: null, csrf: null, user: null, config: null, items: [] };
+  const state = { email: null, vaultKey: null, csrf: null, user: null, config: null, items: [], pending: null, recovery: null };
 
   // ---------- log ----------
   function log(text, kind = 'info') {
@@ -49,13 +48,13 @@
     return data;
   }
 
-  /** Runs an action; if the server wants a fresh Face ID check (SR-09), does one and tries again. */
+  /** Runs an action; if the server wants a fresh code check (SR-09), does one and tries again. */
   async function withStepUp(fn) {
     try {
       return await fn();
     } catch (e) {
       if (e.code !== 'STEP_UP_REQUIRED') throw e;
-      log('Server asked for a fresh Windows Hello check', 'warn');
+      log('Server asked for a fresh emailed-code check', 'warn');
       await stepUp();
       return fn();
     }
@@ -67,7 +66,7 @@
       try {
         await fn();
       } catch (e) {
-        log(e instanceof ApiError ? `✗ ${e.message}` : `✗ ${e.name === 'NotAllowedError' ? 'Windows Hello was cancelled or timed out' : e.message}`, 'bad');
+        log(e instanceof ApiError ? `✗ ${e.message}${e.data.triesLeft !== undefined ? ` (${e.data.triesLeft} tries left)` : ''}${e.data.retryAfterSeconds ? ` (wait ${e.data.retryAfterSeconds}s)` : ''}` : `✗ ${e.message}`, 'bad');
       } finally {
         button.disabled = false;
       }
@@ -87,84 +86,44 @@
     }
   }
 
-  // ---------- passkeys / PRF ----------
-  // The PRF output must never reach the server. It's removed from every response before sending.
-  function stripExtensions(resp) {
-    return { ...resp, clientExtensionResults: {} };
-  }
-
-  const fallbackKeyName = (credentialId) => `gh-test-prf-fallback:${credentialId}`;
-  function saveFallbackKey(credentialId, key) {
-    try {
-      localStorage.setItem(fallbackKeyName(credentialId), GH.b64.encode(key));
-    } catch {
-      /* storage unavailable: recovery won't work in this browser */
+  // ---------- dev inbox (DEV_INBOX=true) ----------
+  // Stands in for the person opening their email. With the dev inbox off, the page asks instead.
+  async function fromInbox(email, pattern, since) {
+    for (let i = 0; i < 10; i++) {
+      const res = await fetch('/api/v1/dev/inbox');
+      if (res.status === 404) return null;
+      const mails = await res.json();
+      const m = mails.find((x) => x.to === email.toLowerCase() && pattern.test(x.text) && (!since || !since.includes(x.text)));
+      if (m) return m.text.match(pattern)[1];
+      await new Promise((r) => setTimeout(r, 400));
     }
+    return null;
   }
-  function loadFallbackKey(credentialId) {
-    try {
-      const v = localStorage.getItem(fallbackKeyName(credentialId));
-      return v ? GH.b64.decode(v) : null;
-    } catch {
-      return null;
-    }
+  async function inboxTexts() {
+    const res = await fetch('/api/v1/dev/inbox');
+    return res.ok ? (await res.json()).map((m) => m.text) : [];
   }
+  const CODE = /^\s+(\d{6})$/m;
 
-  async function withPrf(optionsJSON) {
-    return { ...optionsJSON, extensions: { ...(optionsJSON.extensions || {}), prf: { eval: { first: await GH.prfSalt() } } } };
-  }
-
-  /** Registers this device's passkey and its backup of the vault key (SR-10). */
-  async function registerPasskey(deviceName, vaultKey) {
-    const options = await api('POST', '/passkeys/register/options', { deviceName });
-    log('Windows Hello: register this device…');
-    const reg = await startRegistration({ optionsJSON: await withPrf(options) });
-    const prf = reg.clientExtensionResults && reg.clientExtensionResults.prf;
-    let wrapKey;
-    if (prf && prf.results && prf.results.first) {
-      wrapKey = await GH.passkeyWrapKey(prf.results.first);
-      log('PRF: the passkey gave a key for the vault backup ✓', 'ok');
-    } else {
-      // Many authenticators only give PRF output on sign-in, not at registration. The real frontend should
-      // then do one sign-in with PRF and save the backup afterwards. For this test page: a local test-only key.
-      wrapKey = GH.randomBytes(32);
-      saveFallbackKey(reg.id, wrapKey);
-      log(
-        prf && prf.enabled
-          ? 'PRF is supported but gave no key at registration. Using a test-only key kept in this browser, so Face ID recovery works here only.'
-          : 'PRF is not supported by this browser/authenticator. Using a test-only key kept in this browser, so Face ID recovery works here only.',
-        'warn',
-      );
-    }
-    const done = await api('POST', '/passkeys/register/verify', {
-      response: stripExtensions(reg),
-      deviceName,
-      wrappedKeyPasskey: await GH.seal(wrapKey, vaultKey),
-    });
-    log(`Device "${done.passkey.deviceName}" registered`, 'ok');
+  /** Asks for the emailed code, pre-filled from the dev inbox when it's on. */
+  async function askCode(email, before, what) {
+    const found = await fromInbox(email, CODE, before);
+    if (found) log(`Code ${found} read from the dev inbox (a real person types it from their email)`);
+    const code = window.prompt(`Enter the 6-digit code we emailed to ${email} to ${what}`, found || '');
+    if (!code) throw new Error('No code entered');
+    return code.trim();
   }
 
   async function stepUp() {
-    const options = await api('POST', '/account/step-up/options');
-    log('Windows Hello: confirm it is you…');
-    const resp = await startAuthentication({ optionsJSON: options });
-    await api('POST', '/account/step-up/verify', { response: stripExtensions(resp) });
-    log('Face ID check done: sensitive actions allowed for 5 minutes', 'ok');
+    const before = await inboxTexts();
+    const sent = await api('POST', '/account/step-up/send');
+    log(`Confirmation code sent to ${sent.sentTo}`);
+    const code = await askCode(state.email, before, 'confirm this change');
+    await api('POST', '/account/step-up/verify', { code });
+    log('Code check done: sensitive actions allowed for 5 minutes', 'ok');
   }
 
   // ---------- 1. sign up ----------
-  async function waitForLink(email) {
-    for (let i = 0; i < 10; i++) {
-      const res = await fetch('/api/v1/dev/inbox');
-      if (res.status === 404) throw new Error('The dev inbox is off. Set DEV_INBOX=true in .env and restart, or paste the link token when asked.');
-      const mails = await res.json();
-      const m = mails.find((x) => x.to === email.toLowerCase() && /token=/.test(x.text));
-      if (m) return m.text.match(/token=([A-Za-z0-9_-]+)/)[1];
-      await new Promise((r) => setTimeout(r, 500));
-    }
-    throw new Error('No confirmation email found (cooldown: 1 sign-up email a minute per address).');
-  }
-
   $('su-go').onclick = busy($('su-go'), async () => {
     const name = $('su-name').value.trim();
     const email = $('su-email').value.trim().toLowerCase();
@@ -172,11 +131,9 @@
     if (password.length < 12) throw new Error('Master password must be at least 12 characters');
     log(`Sign up ${email}`);
     await api('POST', '/signup/start', { email, name });
-    let token;
-    try {
-      token = await waitForLink(email);
-    } catch (e) {
-      log(e.message, 'warn');
+    let token = await fromInbox(email, /signup\/confirm\?token=([A-Za-z0-9_-]+)/);
+    if (!token) {
+      log('Dev inbox is off or empty (1 sign-up email a minute per address).', 'warn');
       token = window.prompt('Paste the token from the confirmation link (the part after token=)');
       if (!token) throw new Error('No token');
     }
@@ -191,8 +148,7 @@
       log('Company recovery copy made');
     }
     const done = await api('POST', '/signup/complete', body);
-    await registerPasskey($('su-device').value.trim() || 'This PC', vaultKey);
-    setSignedIn({ ...done.user, role: 'staff' }, vaultKey);
+    setSignedIn(done.user, vaultKey);
     $('si-email').value = email;
     log('Signed up and signed in. Try adding passwords to the vault.', 'ok');
     await refreshVault();
@@ -203,21 +159,48 @@
     const pre = await api('POST', '/auth/prelogin', { email });
     log('Deriving the key from your master password (Argon2id)…');
     const pw = await GH.passwordMaterial(password, pre.salt, pre.kdfParams);
-    await api('POST', '/auth/password', { email, authProof: pw.authProof });
-    return pw;
+    const before = await inboxTexts();
+    const sent = await api('POST', '/auth/password', { email, authProof: pw.authProof });
+    log(`Password accepted. A code was emailed to ${sent.sentTo} (valid ${sent.expiresInMinutes} minutes)`);
+    return { pw, before };
+  }
+
+  async function codeStep(email, pw, code) {
+    const done = await api('POST', '/auth/code', { code });
+    const vaultKey = await GH.open(pw.wrapKey, done.vault.wrappedKeyPw);
+    state.pending = null;
+    setSignedIn(done.user, vaultKey);
+    $('si-code-row').hidden = true;
+    log('Signed in with password + emailed code; vault unlocked', 'ok');
+    await refreshVault();
   }
 
   $('si-go').onclick = busy($('si-go'), async () => {
     const email = $('si-email').value.trim().toLowerCase();
-    const pw = await passwordStep(email, $('si-pass').value);
-    log('Password accepted. Now Windows Hello…');
-    const options = await api('POST', '/auth/passkey/options');
-    const resp = await startAuthentication({ optionsJSON: options });
-    const done = await api('POST', '/auth/passkey', { response: stripExtensions(resp) });
-    const vaultKey = await GH.open(pw.wrapKey, done.vault.wrappedKeyPw);
-    setSignedIn(done.user, vaultKey);
-    log('Signed in with password + Windows Hello; vault unlocked', 'ok');
-    await refreshVault();
+    const { pw, before } = await passwordStep(email, $('si-pass').value);
+    state.pending = { email, pw };
+    $('si-code-row').hidden = false;
+    $('si-code').value = '';
+    $('si-code').focus();
+    const found = await fromInbox(email, CODE, before);
+    if (found) {
+      $('si-code').value = found;
+      log(`Code ${found} read from the dev inbox and filled in. Press "Confirm code".`);
+    }
+  });
+
+  $('si-code-go').onclick = busy($('si-code-go'), async () => {
+    if (!state.pending) throw new Error('Do the password step first');
+    await codeStep(state.pending.email, state.pending.pw, $('si-code').value.trim());
+  });
+
+  $('si-resend').onclick = busy($('si-resend'), async () => {
+    if (!state.pending) throw new Error('Do the password step first');
+    const before = await inboxTexts();
+    const sent = await api('POST', '/auth/code/resend');
+    log(`New code sent to ${sent.sentTo}; the old one no longer works`);
+    const found = await fromInbox(state.pending.email, CODE, before);
+    if (found) $('si-code').value = found;
   });
 
   $('si-pwonly').onclick = busy($('si-pwonly'), async () => {
@@ -245,33 +228,41 @@
     setSignedIn(null, null);
   });
 
-  // ---------- 3. recovery ----------
-  $('rc-go').onclick = busy($('rc-go'), async () => {
+  // ---------- 3. forgot password: full recovery, approved by an admin ----------
+  // This browser makes a one-off RSA key pair. Once an admin approves, the recovery-key service
+  // re-encrypts the vault key to it; only this page can open it.
+  $('rc-start').onclick = busy($('rc-start'), async () => {
+    const email = $('rc-email').value.trim().toLowerCase();
+    await api('POST', '/recovery/full/start', { email });
+    let token = await fromInbox(email, /recover\/full\?token=([A-Za-z0-9_-]+)/);
+    if (!token) {
+      token = window.prompt('Paste the token from the recovery email (the part after token=)');
+      if (!token) throw new Error('No token');
+    }
+    const pair = await crypto.subtle.generateKey({ name: 'RSA-OAEP', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, false, ['decrypt']);
+    const spki = new Uint8Array(await crypto.subtle.exportKey('spki', pair.publicKey));
+    const req = await api('POST', '/recovery/full/verify', { token, recipientPublicKey: GH.b64.encode(spki) });
+    state.recovery = { email, privateKey: pair.privateKey, recoveryToken: req.recoveryToken };
+    log('Recovery requested. An admin must approve it (section 8, signed in as another admin), then press "Check and finish".', 'ok');
+  });
+
+  $('rc-finish').onclick = busy($('rc-finish'), async () => {
+    const r = state.recovery;
+    if (!r) throw new Error('Request a recovery first (in this same tab: the one-off key only lives here)');
+    const st = await api('POST', '/recovery/full/status', { recoveryToken: r.recoveryToken });
+    if (st.status !== 'approved') return log(`Recovery is ${st.status}${st.reason ? `: ${st.reason}` : ''}`, 'warn');
+    const vaultKey = new Uint8Array(await crypto.subtle.decrypt({ name: 'RSA-OAEP' }, r.privateKey, GH.b64.decode(st.rewrappedKey)));
+    log('Vault key opened with the one-off key ✓', 'ok');
     const newPassword = $('rc-pass').value;
     if (newPassword.length < 12) throw new Error('New master password must be at least 12 characters');
-    const options = await api('POST', '/recovery/passkey/options');
-    log('Windows Hello: pick your passkey…');
-    const resp = await startAuthentication({ optionsJSON: await withPrf(options) });
-    const prf = resp.clientExtensionResults && resp.clientExtensionResults.prf;
-    const fallback = loadFallbackKey(resp.id);
-    const wrapKey = fallback || (prf && prf.results && prf.results.first ? await GH.passkeyWrapKey(prf.results.first) : null);
-    if (!wrapKey) throw new Error('This passkey gave no PRF key and this browser has no test key for it, so the backup cannot be opened here.');
-    const verified = await api('POST', '/recovery/passkey/verify', { response: stripExtensions(resp) });
-    const vaultKey = await GH.open(wrapKey, verified.wrappedKeyPasskey);
-    log(`Backup of the vault key opened for ${verified.email}`, 'ok');
-    const pw = await GH.passwordMaterial(newPassword, null, verified.kdfParams);
-    await api('POST', '/recovery/complete', {
-      recoveryToken: verified.recoveryToken,
-      salt: pw.salt,
-      kdfParams: pw.kdfParams,
-      authProof: pw.authProof,
-      wrappedKeyPw: await GH.seal(pw.wrapKey, vaultKey),
-    });
-    log('New master password set. All sessions were ended. Signing in with it…', 'ok');
+    const pw = await GH.passwordMaterial(newPassword, null, st.kdfParams);
+    await api('POST', '/recovery/full/complete', { recoveryToken: r.recoveryToken, salt: pw.salt, kdfParams: pw.kdfParams, authProof: pw.authProof, wrappedKeyPw: await GH.seal(pw.wrapKey, vaultKey) });
+    state.recovery = null;
     state.csrf = null;
-    $('si-email').value = verified.email;
+    setSignedIn(null, null);
+    $('si-email').value = r.email;
     $('si-pass').value = newPassword;
-    $('si-go').click();
+    log('New master password set; every session ended. Sign in with it (section 2): your items must still be there.', 'ok');
   });
 
   // ---------- 4. vault ----------
@@ -334,30 +325,7 @@
     await refreshVault();
   }
 
-  // ---------- 5. devices ----------
-  async function listDevices() {
-    const devices = await api('GET', '/passkeys');
-    const out = $('d-out');
-    out.textContent = '';
-    for (const d of devices) {
-      out.append(
-        el('div', { className: 'item' }, [
-          el('div', {}, [el('strong', {}, d.deviceName), ' ', el('span', { className: 'meta' }, `added ${new Date(d.createdAt).toLocaleString()}`)]),
-          el('div', { className: 'row' }, [
-            el('button', { className: 'small secondary', onclick: busy(document.body, async () => {
-              const name = window.prompt('New device name', d.deviceName);
-              if (name) { await api('PATCH', `/passkeys/${d.id}`, { deviceName: name }); await listDevices(); }
-            }) }, 'Rename'),
-            el('button', { className: 'small danger', onclick: busy(document.body, async () => {
-              await withStepUp(() => api('DELETE', `/passkeys/${d.id}`));
-              await listDevices();
-            }) }, 'Remove'),
-          ]),
-        ]),
-      );
-    }
-  }
-  $('d-list').onclick = busy($('d-list'), listDevices);
+  // ---------- 5. confirm it's you (step-up) ----------
   $('d-stepup').onclick = busy($('d-stepup'), stepUp);
 
   // ---------- 6. change password ----------
@@ -398,7 +366,7 @@
     const rows = res.items.map((u) => [
       u.email,
       `${u.role} · ${u.status}`,
-      String(u.devices),
+      String(u.activeSessions),
       el('div', { className: 'row' }, [
         el('button', { className: 'small secondary', onclick: busy(document.body, async () => {
           await withStepUp(() => api('PATCH', `/admin/users/${u.id}`, { active: !u.active }));
@@ -410,7 +378,18 @@
         }) }, 'Unlock'),
       ]),
     ]);
-    $('ad-out').replaceChildren(table(['Email', 'Role · status', 'Devices', ''], rows));
+    $('ad-out').replaceChildren(table(['Email', 'Role · status', 'Sessions', ''], rows));
+  });
+  $('ad-recoveries').onclick = busy($('ad-recoveries'), async function listRecoveries() {
+    const rows = await api('GET', '/admin/recoveries');
+    $('ad-out').replaceChildren(
+      rows.length
+        ? table(['Who', 'Requested', 'IP', ''], rows.map((r) => [r.email, new Date(r.createdAt).toLocaleString(), r.ip || '', el('div', { className: 'row' }, [
+            el('button', { className: 'small secondary', onclick: busy(document.body, async () => { await withStepUp(() => api('POST', `/admin/recoveries/${r.id}/approve`)); await listRecoveries(); }) }, 'Approve'),
+            el('button', { className: 'small danger', onclick: busy(document.body, async () => { await withStepUp(() => api('POST', `/admin/recoveries/${r.id}/reject`, { reason: window.prompt('Reason (shown to them)') || undefined })); await listRecoveries(); }) }, 'Reject'),
+          ])]))
+        : el('p', { className: 'muted' }, 'No recoveries waiting.'),
+    );
   });
   $('ad-audit').onclick = busy($('ad-audit'), async () => {
     const res = await api('GET', '/admin/audit?pageSize=20');
@@ -419,8 +398,6 @@
 
   // ---------- start ----------
   (async () => {
-    if (!browserSupportsWebAuthn()) log('This browser does not support passkeys. Use Chrome or Edge.', 'bad');
-    if (location.hostname !== 'localhost') log(`Open this page as http://localhost:${location.port || 80}/dev-test/ (not ${location.hostname}): passkeys are tied to "localhost".`, 'warn');
     try {
       state.config = await api('GET', '/config');
       $('su-email').placeholder = `you@${state.config.allowedEmailDomains[0]}`;
@@ -433,6 +410,7 @@
       if (s.ok) {
         const data = await s.json();
         state.csrf = data.csrfToken;
+        if (data.stage === 'partial') log('A sign-in was waiting for its emailed code: sign in again.', 'warn');
         if (data.stage === 'full') {
           setSignedIn(data.user, null);
           log('Still signed in from before, but the vault key is only kept in memory: sign in again to unlock the vault.', 'warn');

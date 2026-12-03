@@ -1,9 +1,9 @@
 /** GH-10: unit tests that need no database: crypto round trips, password proofs, lockout, mail, settings, recovery-key checks. */
 import { generateKeyPairSync, randomBytes } from 'crypto';
-import { LockoutService } from '../src/common/lockout.service';
-import { MailService } from '../src/common/mail.service';
-import { PasswordService } from '../src/common/password.service';
-import { SettingsService } from '../src/common/settings.service';
+import { LockoutService } from '../src/services/lockout.service';
+import { MailService } from '../src/services/mail.service';
+import { PasswordService } from '../src/services/password.service';
+import { SettingsService } from '../src/services/settings.service';
 import { loadConfig } from '../src/config/app-config';
 import { parseRecipientKey } from '../src/recovery-key-service/server';
 import { deriveMasterKey, open, passwordMaterial, seal } from './helpers/client-crypto';

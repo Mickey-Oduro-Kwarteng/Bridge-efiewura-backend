@@ -9,11 +9,10 @@ import { Server } from 'http';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { createApp } from '../../src/bootstrap';
-import { MailService } from '../../src/common/mail.service';
+import { MailService } from '../../src/services/mail.service';
 import { loadConfig } from '../../src/config/app-config';
 import { createRecoveryKeyServer } from '../../src/recovery-key-service/server';
-import { open, passwordMaterial, prfKey, seal } from './client-crypto';
-import { SoftAuthenticator } from './soft-authenticator';
+import { open, passwordMaterial, seal } from './client-crypto';
 
 export const ORIGIN = 'http://localhost:5173';
 export const api = (p: string) => `/api/v1${p}`;
@@ -26,8 +25,6 @@ export interface Staff {
   agent: Agent;
   csrf: string;
   vaultKey: Buffer;
-  device: SoftAuthenticator;
-  devicePrf: Buffer;
 }
 
 export async function startHarness(env: Record<string, string> = {}) {
@@ -50,7 +47,6 @@ export async function startHarness(env: Record<string, string> = {}) {
       DATABASE_URL: DB,
       SERVER_SECRET: 'test-secret-test-secret-test-secret-123',
       WEB_ORIGIN: ORIGIN,
-      RP_ID: 'localhost',
       RECOVERY_PUBLIC_KEY_PEM: company.publicKey,
       RECOVERY_SERVICE_URL: `http://127.0.0.1:${servicePort}`,
       RECOVERY_SERVICE_TOKEN: serviceToken,
@@ -71,6 +67,13 @@ export async function startHarness(env: Record<string, string> = {}) {
     return m.text.match(new RegExp(`${path.replace('?', '\\?')}([A-Za-z0-9_-]+)`))![1];
   }
 
+  /** The latest 6-digit code emailed to this address. */
+  function lastCode(to: string): string {
+    const m = [...mail.sent].reverse().find((x) => x.to === to && /code/.test(x.subject));
+    if (!m) throw new Error(`no code email for ${to}`);
+    return m.text.match(/^\s+(\d{6})$/m)![1];
+  }
+
   async function signUp(name: string, password = 'correct horse battery staple'): Promise<Staff> {
     const email = `${name.toLowerCase()}.${randomBytes(4).toString('hex')}@thebridge.com`;
     const agent = request.agent(app.getHttpServer());
@@ -82,36 +85,28 @@ export async function startHarness(env: Record<string, string> = {}) {
       .post(api('/signup/complete'))
       .send({ token, salt: pw.salt, kdfParams: pw.kdfParams, authProof: pw.authProof, wrappedKeyPw: seal(pw.wrapKey, vaultKey), wrappedKeyCompany: companyWrap(vaultKey) })
       .expect(201);
-    const device = new SoftAuthenticator('localhost', ORIGIN);
-    const devicePrf = prfKey();
-    const o = await agent.post(api('/passkeys/register/options')).set('x-csrf-token', done.body.csrfToken).send({ deviceName: `${name}'s iPhone` }).expect(200);
-    const r = await agent
-      .post(api('/passkeys/register/verify'))
-      .set('x-csrf-token', done.body.csrfToken)
-      .send({ response: device.register(o.body), deviceName: `${name}'s iPhone`, wrappedKeyPasskey: seal(devicePrf, vaultKey) })
-      .expect(201);
-    return { email, name, password, agent, csrf: r.body.csrfToken, vaultKey, device, devicePrf };
+    return { email, name, password, agent, csrf: done.body.csrfToken, vaultKey };
   }
 
-  async function signIn(s: Pick<Staff, 'email' | 'password' | 'device'>) {
+  /** Password, then the emailed code, the way a browser would. */
+  async function signIn(s: Pick<Staff, 'email' | 'password'>) {
     const agent = request.agent(app.getHttpServer());
     const pre = await agent.post(api('/auth/prelogin')).send({ email: s.email }).expect(200);
     const pw = await passwordMaterial(s.password, pre.body.salt);
     const step1 = await agent.post(api('/auth/password')).send({ email: s.email, authProof: pw.authProof }).expect(200);
-    const opts = await agent.post(api('/auth/passkey/options')).set('x-csrf-token', step1.body.csrfToken).expect(200);
-    const step2 = await agent.post(api('/auth/passkey')).set('x-csrf-token', step1.body.csrfToken).send({ response: s.device.assert(opts.body) }).expect(200);
+    const step2 = await agent.post(api('/auth/code')).set('x-csrf-token', step1.body.csrfToken).send({ code: lastCode(s.email) }).expect(200);
     return { agent, csrf: step2.body.csrfToken as string, vaultKey: open(pw.wrapKey, step2.body.vault.wrappedKeyPw) };
   }
 
-  /** Makes the session's last Face ID check older than 5 minutes. */
+  /** Makes the session's last code check older than 5 minutes. */
   async function staleStepUp(email: string) {
     await db.query(`UPDATE session SET step_up_at = now() - interval '6 minutes' WHERE user_id = (SELECT id FROM "user" WHERE email = $1)`, [email]);
   }
 
-  /** Fresh Face ID check on an existing session (SR-09). */
-  async function stepUp(agent: Agent, csrf: string, device: SoftAuthenticator) {
-    const o = await agent.post(api('/account/step-up/options')).set('x-csrf-token', csrf).expect(200);
-    await agent.post(api('/account/step-up/verify')).set('x-csrf-token', csrf).send({ response: device.assert(o.body) }).expect(200);
+  /** Fresh emailed-code check on an existing session (SR-09). */
+  async function stepUp(agent: Agent, csrf: string, email: string) {
+    await agent.post(api('/account/step-up/send')).set('x-csrf-token', csrf).expect(200);
+    await agent.post(api('/account/step-up/verify')).set('x-csrf-token', csrf).send({ code: lastCode(email) }).expect(200);
   }
 
   async function makeAdmin(s: Staff) {
@@ -124,5 +119,5 @@ export async function startHarness(env: Record<string, string> = {}) {
     await new Promise<void>((r) => keyService.close(() => r()));
   }
 
-  return { app, db, mail, http, signUp, signIn, staleStepUp, stepUp, makeAdmin, lastLink, companyWrap, serviceToken, servicePort, close };
+  return { app, db, mail, http, signUp, signIn, staleStepUp, stepUp, makeAdmin, lastLink, lastCode, companyWrap, serviceToken, servicePort, close };
 }
