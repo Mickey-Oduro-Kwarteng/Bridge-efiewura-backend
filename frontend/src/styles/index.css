@@ -1,0 +1,7 @@
+/* Fonts are bundled with the app (no Google Fonts request), so it works offline. */
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+@import '@fontsource-variable/urbanist';
+@import 'tailwindcss';
+@import './tokens.css';
+@import './base.css';
