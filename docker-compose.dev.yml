@@ -1,0 +1,106 @@
+# Bridge Gatehouse: the whole backend for frontend development, in one command.
+# Needs only Docker Desktop. No .env file, no keys to make by hand.
+#
+#   docker compose -f docker-compose.dev.yml up -d --build
+#
+# API:        http://localhost:3000/api/v1
+# Swagger:    http://localhost:3000/api/docs
+# Test page:  http://localhost:3000/dev-test   (working reference of every flow)
+# Emails:     http://localhost:8025            (Mailpit catches every email; any @thebridge.com address works)
+#
+# Frontend dev server on another port? Allowed by default: 5173, 4200, 3001, 8080.
+# Another one:  set WEB_ORIGIN=http://localhost:1234  before "up".
+#
+# DEVELOPMENT ONLY. Secrets below are fixed dev values and the recovery key is a throwaway one.
+# Stop:   docker compose -f docker-compose.dev.yml down        (add -v to wipe all data)
+
+name: gatehouse-dev
+
+x-dev-env: &dev-env
+  NODE_ENV: development
+  PORT: "3000"
+  DATABASE_URL: postgresql://gatehouse:gatehouse@db:5432/gatehouse
+  SERVER_SECRET: dev-only-secret-dev-only-secret-dev-only-secret-0001
+  ALLOWED_EMAIL_DOMAINS: thebridge.com
+  WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:5173,http://localhost:4200,http://localhost:3001,http://localhost:8080}
+  SMTP_HOST: mailpit
+  SMTP_PORT: "1025"
+  DEV_INBOX: "true"
+  DEV_TEST_PAGE: "true"
+  RATE_LIMIT: "false"
+  RECOVERY_PUBLIC_KEY_FILE: /keys/public.pem
+  RECOVERY_SERVICE_URL: http://recovery-key-service:4100
+  RECOVERY_SERVICE_TOKEN: dev-only-recovery-token-dev-only-recovery-token-01
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: gatehouse
+      POSTGRES_PASSWORD: gatehouse
+      POSTGRES_DB: gatehouse
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gatehouse -d gatehouse"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  # Makes a throwaway company recovery key pair the first time, then keeps it in a volume.
+  dev-keys:
+    build: { context: ., target: dev }
+    image: gatehouse-api-dev
+    command:
+      - node
+      - -e
+      - >-
+        const fs=require('fs'),c=require('crypto');
+        if(!fs.existsSync('/keys/private.pem')){
+        const k=c.generateKeyPairSync('rsa',{modulusLength:3072,publicKeyEncoding:{type:'spki',format:'pem'},privateKeyEncoding:{type:'pkcs8',format:'pem'}});
+        fs.writeFileSync('/keys/private.pem',k.privateKey);fs.writeFileSync('/keys/public.pem',k.publicKey);
+        console.log('made dev recovery key')}else console.log('dev recovery key exists')
+    volumes:
+      - devkeys:/keys
+    restart: "no"
+
+  recovery-key-service:
+    image: gatehouse-api-dev
+    command: ["npx", "ts-node", "--transpile-only", "src/recovery-key-service/main.ts"]
+    environment:
+      RECOVERY_PRIVATE_KEY_FILE: /keys/private.pem
+      RECOVERY_SERVICE_TOKEN: dev-only-recovery-token-dev-only-recovery-token-01
+      RECOVERY_SERVICE_HOST: 0.0.0.0
+      RECOVERY_SERVICE_PORT: "4100"
+    volumes:
+      - devkeys:/keys:ro
+    depends_on:
+      dev-keys:
+        condition: service_completed_successfully
+
+  # Runs migrations itself on start (RUN_MIGRATIONS defaults to on in development).
+  api:
+    image: gatehouse-api-dev
+    environment: *dev-env
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - devkeys:/keys:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      dev-keys:
+        condition: service_completed_successfully
+      recovery-key-service:
+        condition: service_started
+      mailpit:
+        condition: service_started
+
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "127.0.0.1:8025:8025"
+
+volumes:
+  pgdata:
+  devkeys:

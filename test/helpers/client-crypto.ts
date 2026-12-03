@@ -7,7 +7,6 @@
  *   pwWrapKey   = HKDF-SHA256(masterKey, info "gatehouse-wrap")   -> never leaves the browser
  *   vaultKey    = 32 random bytes (made once at sign-up)
  *   wrappedKeyPw      = AES-256-GCM(pwWrapKey, vaultKey)
- *   wrappedKeyPasskey = AES-256-GCM(HKDF(passkey PRF output), vaultKey)
  *   item.encryptedData = AES-256-GCM(vaultKey, JSON of {site, url, username, password, notes})
  *
  * Envelope format: "v1.<iv base64url>.<ciphertext+tag base64url>"
@@ -59,4 +58,3 @@ export function open(key: Buffer, envelope: string): Buffer {
 }
 
 /** Stand-in for the WebAuthn PRF output a real passkey gives the browser. */
-export const prfKey = () => hkdf(randomBytes(32), 'gatehouse-passkey-wrap');

@@ -1,3 +1,4 @@
+import { readFileSync } from 'fs';
 import { availableParallelism } from 'os';
 
 /** Typed view of environment variables. Secrets only ever come from the environment. */
@@ -14,8 +15,6 @@ export interface AppConfig {
   /** S2: Express "trust proxy". false unless TRUST_PROXY is set, so X-Forwarded-For is ignored. */
   trustProxy: boolean | number | string;
   allowedDomains: string[];
-  rpId: string;
-  rpName: string;
   origins: string[];
   serverSecret: string;
   cookieSecure: boolean;
@@ -23,7 +22,7 @@ export interface AppConfig {
   swagger: boolean;
   /** S1: the local test inbox (/dev/inbox and in-memory copies of mail). Needs DEV_INBOX=true; never in production. */
   devInbox: boolean;
-  /** Local Face ID test page at /dev-test/ (DEV_TEST_PAGE=true). Development only; refused in production. */
+  /** Local test page at /dev-test/ (DEV_TEST_PAGE=true). Development only; refused in production. */
   devTestPage: boolean;
   logLevel: string;
   /** GH-17: real email through Resend when set; otherwise SMTP, otherwise the local inbox folder. */
@@ -40,7 +39,7 @@ export interface AppConfig {
   fullRecoveryHours: number;
   // Security rules (SR-06, SR-07, SR-02). Settings table can override in the follow-up.
   lockout: { maxAttempts: number; minutes: number };
-  /** S4: Face ID recovery has its own counter, so wrong passwords never block it. */
+  /** Separate recovery lockout. Unused since codes replaced Face ID recovery. */
   recoveryLockout: { maxAttempts: number; minutes: number };
   /** S5: sign-up emails per address. */
   signupMail: { perMinute: number; perDay: number };
@@ -108,7 +107,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   if (prod && devTestPage) throw new Error('DEV_TEST_PAGE cannot be enabled in production');
 
   const origins = list(env.WEB_ORIGIN, 'http://localhost:5173');
-  // The test page is served by the API itself, so WebAuthn must also accept the API's own origin.
+  // The test page is served by the API itself, so the API's own origin is allowed too.
   if (devTestPage) {
     const self = `http://localhost:${int(env.PORT, 3000, 'PORT')}`;
     if (!origins.includes(self)) origins.push(self);
@@ -123,8 +122,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     trustProxy: trustProxy(env.TRUST_PROXY),
     rateLimit: prod ? true : bool(env.RATE_LIMIT, nodeEnv !== 'test'),
     allowedDomains: list(env.ALLOWED_EMAIL_DOMAINS, 'thebridge.com'),
-    rpId: env.RP_ID ?? 'localhost',
-    rpName: env.RP_NAME ?? 'Bridge Gatehouse',
     origins,
     serverSecret,
     cookieSecure: prod ? true : bool(env.COOKIE_SECURE, false),
@@ -138,7 +135,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     mailFrom: env.MAIL_FROM ?? 'Bridge Gatehouse <no-reply@thebridge.com>',
     itAlertEmail: env.IT_ALERT_EMAIL ?? 'it@thebridge.com',
     inboxDir: env.INBOX_DIR ?? 'var/inbox',
-    recoveryPublicKeyPem: env.RECOVERY_PUBLIC_KEY_PEM ? env.RECOVERY_PUBLIC_KEY_PEM.replace(/\\n/g, '\n') : null,
+    recoveryPublicKeyPem: env.RECOVERY_PUBLIC_KEY_FILE
+      ? readFileSync(env.RECOVERY_PUBLIC_KEY_FILE, 'utf8')
+      : env.RECOVERY_PUBLIC_KEY_PEM
+        ? env.RECOVERY_PUBLIC_KEY_PEM.replace(/\\n/g, '\n')
+        : null,
     recoveryService: { url: env.RECOVERY_SERVICE_URL || null, token: env.RECOVERY_SERVICE_TOKEN || null },
     fullRecoveryHours: int(env.FULL_RECOVERY_HOURS, 48, 'FULL_RECOVERY_HOURS'),
     lockout: { maxAttempts: 5, minutes: 15 },
@@ -148,7 +149,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     // Leave one core for everything else: Argon2 on every core starves vault reads during a flood.
     argon2: { maxConcurrent: int(env.ARGON2_MAX_CONCURRENT, Math.max(1, availableParallelism() - 1), 'ARGON2_MAX_CONCURRENT') || 1, maxQueue: int(env.ARGON2_MAX_QUEUE, 16, 'ARGON2_MAX_QUEUE') },
     idleTimeoutMinutes: 10,
-    partialSessionMinutes: 5,
+    // Password checked, waiting for the emailed code: as long as the code itself lasts.
+    partialSessionMinutes: 10,
     fullSessionHours: 12,
     emailLinkMinutes: 15,
     recoveryTokenMinutes: 10,

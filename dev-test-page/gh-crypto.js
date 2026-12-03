@@ -89,13 +89,5 @@
     return b64.encode(await subtle.encrypt({ name: 'RSA-OAEP' }, key, vaultKey));
   }
 
-  /** The fixed PRF input every Gatehouse passkey is asked to evaluate. */
-  async function prfSalt() {
-    return new Uint8Array(await subtle.digest('SHA-256', enc.encode('gatehouse-prf-v1')));
-  }
-
-  /** SR-10: the key that wraps the vault key backup, from the passkey's PRF output. */
-  const passkeyWrapKey = (prfOutput) => hkdf(new Uint8Array(prfOutput), 'gatehouse-passkey-wrap');
-
-  root.GH = { b64, b64url, randomBytes, deriveMasterKey, hkdf, passwordMaterial, seal, open, openText, companyWrap, prfSalt, passkeyWrapKey };
+  root.GH = { b64, b64url, randomBytes, deriveMasterKey, hkdf, passwordMaterial, seal, open, openText, companyWrap };
 })(typeof window !== 'undefined' ? window : globalThis);

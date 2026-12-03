@@ -9,7 +9,7 @@ import helmet from 'helmet';
 import { join } from 'path';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
-import { SESSION_COOKIE } from './common/sessions.service';
+import { SESSION_COOKIE } from './common/session-cookie';
 import { AppConfig } from './config/app-config';
 
 /** S8: the API speaks JSON only. Anything else with a body is refused before it reaches a route. */
@@ -27,7 +27,7 @@ function jsonOnly(req: Request, res: Response, next: NextFunction) {
 }
 
 /**
- * Local Face ID test page (DEV_TEST_PAGE=true, development only). Static files from dev-test-page/, plus the
+ * Local test page (DEV_TEST_PAGE=true, development only). Static files from dev-test-page/, plus the
  * two browser libraries straight from node_modules. Its own CSP: scripts only from this origin, and
  * 'wasm-unsafe-eval' for Argon2id in WebAssembly.
  */
@@ -47,9 +47,6 @@ function mountDevTestPage(app: NestExpressApplication) {
     hsts: false,
   });
   app.use('/dev-test', csp);
-  app.use('/dev-test/vendor/simplewebauthn.js', (_req: Request, res: Response) =>
-    res.sendFile(join(root, 'node_modules/@simplewebauthn/browser/dist/bundle/index.umd.min.js')),
-  );
   app.use('/dev-test/vendor/argon2.js', (_req: Request, res: Response) => res.sendFile(join(root, 'node_modules/hash-wasm/dist/argon2.umd.min.js')));
   app.use('/dev-test', express.static(join(root, 'dev-test-page'), { index: 'index.html' }));
 }

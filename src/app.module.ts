@@ -1,73 +1,57 @@
-import { DynamicModule, Injectable, Logger, Module, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { DynamicModule, Module } from '@nestjs/common';
+import { APP_GUARD, Reflector } from '@nestjs/core';
 import { TerminusModule } from '@nestjs/terminus';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { LoggerModule } from 'nestjs-pino';
-import { APP_GUARD, Reflector } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import { InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
-import { LessThan, Repository } from 'typeorm';
-import { AccountController } from './account/account.controller';
-import { AdminAuditController } from './admin/admin-audit.controller';
-import { AdminRecoveriesController } from './admin/admin-recoveries.controller';
-import { AdminController } from './admin/admin.controller';
-import { AuthController } from './auth/auth.controller';
-import { AlertsService } from './common/alerts.service';
-import { AuditService } from './common/audit.service';
 import { SessionGuard } from './common/auth.guard';
-import { LockoutService } from './common/lockout.service';
-import { MailService } from './common/mail.service';
-import { PasswordService } from './common/password.service';
-import { SessionsService } from './common/sessions.service';
-import { RecoveryKeyClient } from './common/recovery-key.client';
-import { SettingsService } from './common/settings.service';
-import { WebAuthnService } from './common/webauthn.service';
+import { SessionCookie } from './common/session-cookie';
 import { APP_CONFIG, AppConfig } from './config/app-config';
-import { EmailToken, ENTITIES, VaultItem } from './entities';
+import { AccountController } from './controllers/account.controller';
+import { AdminAuditController } from './controllers/admin-audit.controller';
+import { AdminRecoveriesController } from './controllers/admin-recoveries.controller';
+import { AdminController } from './controllers/admin.controller';
+import { AuthController } from './controllers/auth.controller';
+import { FullRecoveryController } from './controllers/full-recovery.controller';
+import { SecurityController } from './controllers/security.controller';
+import { SignupController } from './controllers/signup.controller';
+import { SystemController } from './controllers/system.controller';
+import { VaultController } from './controllers/vault.controller';
 import { MIGRATIONS } from './migrations';
-import { PasskeysController } from './passkeys/passkeys.controller';
-import { FullRecoveryController } from './recovery/full-recovery.controller';
-import { RecoveryController } from './recovery/recovery.controller';
-import { SecurityController } from './security/security.controller';
-import { SignupController } from './signup/signup.controller';
-import { SystemController } from './system/system.controller';
-import { TRASH_DAYS, VaultController } from './vault/vault.controller';
+import { ENTITIES } from './models';
+import { AccountService } from './services/account.service';
+import { AdminAuditService } from './services/admin-audit.service';
+import { AdminRecoveriesService } from './services/admin-recoveries.service';
+import { AdminUsersService } from './services/admin-users.service';
+import { AlertsService } from './services/alerts.service';
+import { AuditService } from './services/audit.service';
+import { AuthService } from './services/auth.service';
+import { FullRecoveryService } from './services/full-recovery.service';
+import { Housekeeping } from './services/housekeeping.service';
+import { LockoutService } from './services/lockout.service';
+import { MailService } from './services/mail.service';
+import { OtpService } from './services/otp.service';
+import { PasswordService } from './services/password.service';
+import { RecoveryKeyClient } from './services/recovery-key.client';
+import { SecurityService } from './services/security.service';
+import { SessionsService } from './services/sessions.service';
+import { SettingsService } from './services/settings.service';
+import { SignupService } from './services/signup.service';
+import { VaultService } from './services/vault.service';
 
-/** Clears expired sessions, challenges and email links every 10 minutes. */
-@Injectable()
-export class Housekeeping implements OnModuleInit, OnModuleDestroy {
-  private readonly logger = new Logger('Housekeeping');
-  private timer?: NodeJS.Timeout;
-  constructor(
-    private readonly sessions: SessionsService,
-    private readonly webauthn: WebAuthnService,
-    @InjectRepository(EmailToken) private readonly tokens: Repository<EmailToken>,
-    @InjectRepository(VaultItem) private readonly items: Repository<VaultItem>,
-  ) {}
-  onModuleInit() {
-    this.timer = setInterval(
-      () => void this.run().catch((err: Error) => this.logger.error({ msg: 'cleanup failed', err: err.message })),
-      10 * 60_000,
-    );
-    this.timer.unref();
-  }
-  onModuleDestroy() {
-    if (this.timer) clearInterval(this.timer);
-  }
-  /** Public so tests (and an ops script) can run it on demand. */
-  async run() {
-    await this.sessions.purgeExpired();
-    await this.webauthn.purgeExpired();
-    await this.tokens.delete({ expiresAt: LessThan(new Date(Date.now() - 24 * 3600_000)) });
-    // US-13: wipe items that have been in the trash for 30 days (the row stays as a sync tombstone).
-    await this.items
-      .createQueryBuilder()
-      .update()
-      .set({ encryptedData: '', purgedAt: () => 'now()' })
-      .where('deleted_at < :cutoff AND purged_at IS NULL', { cutoff: new Date(Date.now() - TRASH_DAYS * 24 * 3600_000) })
-      .execute();
-  }
-}
+/** Kept here for tests and scripts that import it from the app module. */
+export { Housekeeping };
+
+/**
+ * MVC layout:
+ *   models/       database tables (TypeORM entities)
+ *   views/        what each endpoint returns (Swagger schemas + builders)
+ *   controllers/  HTTP only: read the request, call a service, return a view
+ *   services/     business rules and database access
+ *   dtos/         what each endpoint accepts (validated before a controller runs)
+ */
 
 @Module({})
 export class AppModule {
@@ -121,11 +105,9 @@ export class AppModule {
       controllers: [
         SystemController,
         SignupController,
-        PasskeysController,
         AuthController,
         VaultController,
         AccountController,
-        RecoveryController,
         AdminController,
         SecurityController,
         AdminAuditController,
@@ -139,16 +121,28 @@ export class AppModule {
         ...(config.rateLimit ? [{ provide: APP_GUARD, useClass: ThrottlerGuard }] : []),
         Reflector,
         SessionGuard,
+        SessionCookie,
+        // shared services
         SessionsService,
         AuditService,
         MailService,
         PasswordService,
         LockoutService,
-        WebAuthnService,
+        OtpService,
         AlertsService,
         SettingsService,
         RecoveryKeyClient,
         Housekeeping,
+        // one service per feature
+        SignupService,
+        AuthService,
+        VaultService,
+        AccountService,
+        FullRecoveryService,
+        SecurityService,
+        AdminUsersService,
+        AdminAuditService,
+        AdminRecoveriesService,
       ],
     };
   }

@@ -1,16 +1,15 @@
 /**
  * End-to-end tests against a real PostgreSQL database (DATABASE_URL_TEST).
- * They walk the day-3 demo: sign-up, two-step sign-in, lockout, vault, Face ID recovery, admin.
+ * They walk the day-3 demo: sign-up, two-step sign-in (password + emailed code), lockout, vault, admin.
  */
 import { INestApplication } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { createApp } from '../src/bootstrap';
-import { MailService } from '../src/common/mail.service';
+import { MailService } from '../src/services/mail.service';
 import { loadConfig } from '../src/config/app-config';
-import { open, passwordMaterial, prfKey, seal } from './helpers/client-crypto';
-import { SoftAuthenticator } from './helpers/soft-authenticator';
+import { open, passwordMaterial, seal } from './helpers/client-crypto';
 
 const DB = process.env.DATABASE_URL_TEST ?? 'postgresql://gatehouse:gatehouse@localhost:5432/gatehouse_test';
 const ORIGIN = 'http://localhost:5173';
@@ -26,12 +25,17 @@ interface Staff {
   agent: Agent;
   csrf: string;
   vaultKey: Buffer;
-  device: SoftAuthenticator;
-  devicePrf: Buffer;
 }
 
 const api = (p: string) => `/api/v1${p}`;
 const uniqueEmail = (n: string) => `${n}.${randomBytes(4).toString('hex')}@thebridge.com`;
+
+/** The latest 6-digit code emailed to this address. */
+function lastCode(to: string): string {
+  const m = [...mail.sent].reverse().find((x) => x.to === to && /code/.test(x.subject));
+  if (!m) throw new Error(`no code email for ${to}`);
+  return m.text.match(/^\s+(\d{6})$/m)![1];
+}
 
 function lastLinkToken(to: string): string {
   const m = [...mail.sent].reverse().find((x) => x.to === to && /token=/.test(x.text));
@@ -53,25 +57,16 @@ async function signUp(name: string, password = 'correct horse battery staple'): 
     .send({ token, salt: pw.salt, kdfParams: pw.kdfParams, authProof: pw.authProof, wrappedKeyPw: seal(pw.wrapKey, vaultKey) })
     .expect(201);
 
-  const device = new SoftAuthenticator('localhost', ORIGIN);
-  const devicePrf = prfKey();
-  const opts = await agent.post(api('/passkeys/register/options')).set('x-csrf-token', done.body.csrfToken).send({ deviceName: `${name}'s iPhone` }).expect(200);
-  const reg = await agent
-    .post(api('/passkeys/register/verify'))
-    .set('x-csrf-token', done.body.csrfToken)
-    .send({ response: device.register(opts.body), deviceName: `${name}'s iPhone`, wrappedKeyPasskey: seal(devicePrf, vaultKey) })
-    .expect(201);
-  return { email, password, agent, csrf: reg.body.csrfToken, vaultKey, device, devicePrf };
+  return { email, password, agent, csrf: done.body.csrfToken, vaultKey };
 }
 
 /** Full two-step sign-in in a fresh browser. Returns the agent and the vault key it unlocked. */
-async function signIn(s: Pick<Staff, 'email' | 'password' | 'device'>) {
+async function signIn(s: Pick<Staff, 'email' | 'password'>) {
   const agent = request.agent(app.getHttpServer());
   const pre = await agent.post(api('/auth/prelogin')).send({ email: s.email }).expect(200);
   const pw = await passwordMaterial(s.password, pre.body.salt);
   const step1 = await agent.post(api('/auth/password')).send({ email: s.email, authProof: pw.authProof }).expect(200);
-  const opts = await agent.post(api('/auth/passkey/options')).set('x-csrf-token', step1.body.csrfToken).expect(200);
-  const step2 = await agent.post(api('/auth/passkey')).set('x-csrf-token', step1.body.csrfToken).send({ response: s.device.assert(opts.body) }).expect(200);
+  const step2 = await agent.post(api('/auth/code')).set('x-csrf-token', step1.body.csrfToken).send({ code: lastCode(s.email) }).expect(200);
   const vaultKey = open(pw.wrapKey, step2.body.vault.wrappedKeyPw);
   return { agent, csrf: step2.body.csrfToken as string, vaultKey, body: step2.body };
 }
@@ -92,7 +87,6 @@ beforeAll(async () => {
     SERVER_SECRET: 'test-secret-test-secret-test-secret-123',
     ALLOWED_EMAIL_DOMAINS: 'thebridge.com',
     WEB_ORIGIN: ORIGIN,
-    RP_ID: 'localhost',
     VAULT_MAX_ITEMS: '25',
   });
   app = await createApp(config);
@@ -146,20 +140,14 @@ describe('Sign-up (M1)', () => {
     expect(res.body.code).toBe('KDF_PARAMS');
   });
 
-  it('keeps the account unusable until Face ID is registered (US-04)', async () => {
-    const email = uniqueEmail('half');
-    const agent = request.agent(app.getHttpServer());
-    await agent.post(api('/signup/start')).send({ email, name: 'H' }).expect(202);
-    const pw = await passwordMaterial('half finished password');
-    const done = await agent
-      .post(api('/signup/complete'))
-      .send({ token: lastLinkToken(email), salt: pw.salt, kdfParams: pw.kdfParams, authProof: pw.authProof, wrappedKeyPw: seal(pw.wrapKey, randomBytes(32)) })
-      .expect(201);
-    expect(done.body.next).toBe('register_passkey');
-    await agent.get(api('/vault/items')).expect(401);
-    // and the password alone cannot sign in
-    const res = await request(app.getHttpServer()).post(api('/auth/password')).send({ email, authProof: pw.authProof }).expect(401);
-    expect(res.body.code).toBe('INVALID_CREDENTIALS');
+  it('signs in straight after sign-up: the link proved the mailbox, the password was just set (US-03)', async () => {
+    const s = await signUp('Kofi');
+    await s.agent.get(api('/vault/items')).expect(200);
+    const me = await s.agent.get(api('/auth/session')).expect(200);
+    expect(me.body.stage).toBe('full');
+    // and a later sign-in needs the password and an emailed code
+    const again = await signIn(s);
+    expect(again.vaultKey.equals(s.vaultKey)).toBe(true);
   });
 
   it('stores no password, only an Argon2id hash of the proof (SR-03)', async () => {
@@ -181,14 +169,15 @@ describe('Sign-in and sessions (M2)', () => {
     const pre = await agent.post(api('/auth/prelogin')).send({ email: s.email }).expect(200);
     const pw = await passwordMaterial(s.password, pre.body.salt);
     const step1 = await agent.post(api('/auth/password')).send({ email: s.email, authProof: pw.authProof }).expect(200);
-    expect(step1.body.next).toBe('passkey');
+    expect(step1.body).toMatchObject({ next: 'code', expiresInMinutes: 10, resendAfterSeconds: 30 });
+    expect(step1.body.sentTo).toMatch(/^am\*+@thebridge\.com$/);
     const vault = await agent.get(api('/vault/items')).expect(401);
     expect(vault.body.code).toBe('SESSION_STAGE');
-    // a password-only session cannot add its own passkey
-    await agent.post(api('/passkeys/register/options')).set('x-csrf-token', step1.body.csrfToken).send({ deviceName: 'x' }).expect(401);
+    // a partial session can't do a step-up either
+    await agent.post(api('/account/step-up/send')).set('x-csrf-token', step1.body.csrfToken).expect(401);
   });
 
-  it('completes with Face ID and returns the wrapped vault key that the password opens', async () => {
+  it('completes with the emailed code and returns the wrapped vault key that the password opens', async () => {
     const { agent, vaultKey } = await signIn(s);
     expect(vaultKey.equals(s.vaultKey)).toBe(true);
     await agent.get(api('/vault/items')).expect(200);
@@ -262,7 +251,7 @@ describe('Lockout (SR-06, demo 5)', () => {
     expect(fifth.body.code).toBe('ACCOUNT_LOCKED');
   });
 
-  it('counts failed Face ID checks too', async () => {
+  it('counts wrong emailed codes too', async () => {
     const s = await signUp('Abena');
     const pre = await request(app.getHttpServer()).post(api('/auth/prelogin')).send({ email: s.email });
     const pw = await passwordMaterial(s.password, pre.body.salt);
@@ -270,12 +259,129 @@ describe('Lockout (SR-06, demo 5)', () => {
     for (let i = 0; i < 5; i++) {
       const agent = request.agent(app.getHttpServer());
       const step1 = await agent.post(api('/auth/password')).send({ email: s.email, authProof: pw.authProof }).expect(200);
-      const opts = await agent.post(api('/auth/passkey/options')).set('x-csrf-token', step1.body.csrfToken).expect(200);
-      const r = await agent.post(api('/auth/passkey')).set('x-csrf-token', step1.body.csrfToken).send({ response: s.device.assert(opts.body, { tamper: true }) });
+      const wrong = String((Number(lastCode(s.email)) + 1) % 1_000_000).padStart(6, '0');
+      const r = await agent.post(api('/auth/code')).set('x-csrf-token', step1.body.csrfToken).send({ code: wrong });
       status = r.status;
-      if (i < 4) expect(r.body.code).toBe('PASSKEY_FAILED');
+      if (i < 4) expect(r.body.code).toBe('OTP_INVALID');
+      else expect(String(r.headers['set-cookie'])).toMatch(/gh_session=;/); // the session ended with the lockout
     }
     expect(status).toBe(423);
+  });
+});
+
+describe('Emailed codes (SR-02, SR-09)', () => {
+  let s: Staff;
+  beforeAll(async () => {
+    s = await signUp('Efua');
+  });
+
+  async function passwordStep() {
+    const agent = request.agent(app.getHttpServer());
+    const pre = await agent.post(api('/auth/prelogin')).send({ email: s.email }).expect(200);
+    const pw = await passwordMaterial(s.password, pre.body.salt);
+    const step1 = await agent.post(api('/auth/password')).send({ email: s.email, authProof: pw.authProof }).expect(200);
+    return { agent, csrf: step1.body.csrfToken as string };
+  }
+  const flip = (code: string) => String((Number(code) + 1) % 1_000_000).padStart(6, '0');
+
+  it('emails a 6-digit code to the work address only, with a "This wasn\'t me" link', async () => {
+    await passwordStep();
+    const m = [...mail.sent].reverse().find((x) => x.to === s.email && /sign-in code/.test(x.subject))!;
+    expect(m.text).toMatch(/^\s+\d{6}$/m);
+    expect(m.text).toMatch(/security\/not-me\?token=/);
+    expect(m.subject).not.toMatch(/\d{6}/); // the code never shows in a lock-screen preview
+    const [row] = await db.query(`SELECT code_hash FROM otp_code ORDER BY created_at DESC LIMIT 1`);
+    expect(row.code_hash).not.toContain(lastCode(s.email)); // only a hash is stored
+  });
+
+  it('works once, even when the right code is sent twice at the same moment', async () => {
+    const { agent, csrf } = await passwordStep();
+    const code = lastCode(s.email);
+    const [a, b] = await Promise.all([
+      agent.post(api('/auth/code')).set('x-csrf-token', csrf).send({ code }),
+      agent.post(api('/auth/code')).set('x-csrf-token', csrf).send({ code }),
+    ]);
+    expect([a.status, b.status].filter((x) => x === 200)).toHaveLength(1);
+  });
+
+  it("only works for the session it was sent to", async () => {
+    const one = await passwordStep();
+    const codeForOne = lastCode(s.email);
+    const two = await passwordStep();
+    expect(lastCode(s.email)).not.toBe(codeForOne);
+    const r = await two.agent.post(api('/auth/code')).set('x-csrf-token', two.csrf).send({ code: codeForOne });
+    // a 1-in-a-million chance the two codes match
+    if (codeForOne !== lastCode(s.email)) expect(r.body.code).toBe('OTP_INVALID');
+    await one.agent.post(api('/auth/code')).set('x-csrf-token', one.csrf).send({ code: codeForOne }).expect(200);
+  });
+
+  it('says how many tries are left, and dies after 5 wrong tries', async () => {
+    await db.query(`UPDATE "user" SET failed_attempts = 0, locked_until = NULL WHERE email = $1`, [s.email]);
+    const { agent, csrf } = await passwordStep();
+    const code = lastCode(s.email);
+    const first = await agent.post(api('/auth/code')).set('x-csrf-token', csrf).send({ code: flip(code) }).expect(401);
+    expect(first.body).toMatchObject({ code: 'OTP_INVALID', triesLeft: 4 });
+    await db.query(`UPDATE otp_code SET attempts = 4 WHERE code_hash = (SELECT code_hash FROM otp_code ORDER BY created_at DESC LIMIT 1)`);
+    await agent.post(api('/auth/code')).set('x-csrf-token', csrf).send({ code: flip(code) }).expect(401);
+    await db.query(`UPDATE "user" SET failed_attempts = 0, locked_until = NULL WHERE email = $1`, [s.email]);
+    const dead = await agent.post(api('/auth/code')).set('x-csrf-token', csrf).send({ code }).expect(410);
+    expect(dead.body.code).toBe('OTP_EXPIRED');
+  });
+
+  it('expires after 10 minutes', async () => {
+    const { agent, csrf } = await passwordStep();
+    const code = lastCode(s.email);
+    await db.query(`UPDATE otp_code SET expires_at = now() - interval '1 second' WHERE used_at IS NULL`);
+    const r = await agent.post(api('/auth/code')).set('x-csrf-token', csrf).send({ code }).expect(410);
+    expect(r.body.code).toBe('OTP_EXPIRED');
+  });
+
+  it('resends after 30 seconds; the new code replaces the old one', async () => {
+    const { agent, csrf } = await passwordStep();
+    const old = lastCode(s.email);
+    const soon = await agent.post(api('/auth/code/resend')).set('x-csrf-token', csrf).expect(429);
+    expect(soon.body.code).toBe('OTP_COOLDOWN');
+    expect(soon.body.retryAfterSeconds).toBeGreaterThan(0);
+    await db.query(`UPDATE otp_code SET created_at = now() - interval '31 seconds'`);
+    const again = await agent.post(api('/auth/code/resend')).set('x-csrf-token', csrf).expect(200);
+    expect(again.body).toMatchObject({ expiresInMinutes: 10, resendAfterSeconds: 30 });
+    const fresh = lastCode(s.email);
+    if (fresh !== old) {
+      const r = await agent.post(api('/auth/code')).set('x-csrf-token', csrf).send({ code: old });
+      expect(r.body.code).toBe('OTP_INVALID'); // the old code was cancelled: only the new one counts
+    }
+    await agent.post(api('/auth/code')).set('x-csrf-token', csrf).send({ code: fresh }).expect(200);
+  });
+
+  it('stops after 5 codes in an hour for one sign-in', async () => {
+    const { agent, csrf } = await passwordStep();
+    for (let i = 0; i < 4; i++) {
+      await db.query(`UPDATE otp_code SET created_at = created_at - interval '31 seconds'`);
+      await agent.post(api('/auth/code/resend')).set('x-csrf-token', csrf).expect(200);
+    }
+    await db.query(`UPDATE otp_code SET created_at = created_at - interval '31 seconds'`);
+    const r = await agent.post(api('/auth/code/resend')).set('x-csrf-token', csrf).expect(429);
+    expect(r.body.code).toBe('OTP_LIMIT');
+  });
+
+  it('refuses anything but 6 digits', async () => {
+    const { agent, csrf } = await passwordStep();
+    for (const code of ['12345', '1234567', 'abcdef', ' 12345']) {
+      await agent.post(api('/auth/code')).set('x-csrf-token', csrf).send({ code }).expect(400);
+    }
+  });
+
+  it('a step-up code is not a sign-in code, and vice versa', async () => {
+    const signedIn = await signIn(s);
+    await signedIn.agent.post(api('/account/step-up/send')).set('x-csrf-token', signedIn.csrf).expect(200);
+    const m = [...mail.sent].reverse().find((x) => x.to === s.email)!;
+    expect(m.subject).toMatch(/confirmation code/);
+    const { agent, csrf } = await passwordStep();
+    const stepUpCode = m.text.match(/^\s+(\d{6})$/m)![1];
+    if (stepUpCode !== lastCode(s.email)) {
+      const r = await agent.post(api('/auth/code')).set('x-csrf-token', csrf).send({ code: stepUpCode });
+      expect(r.body.code).toBe('OTP_INVALID');
+    }
   });
 });
 
@@ -348,57 +454,6 @@ describe('Vault (M3, SR-04/05)', () => {
   });
 });
 
-describe('Face ID recovery (US-22, SR-10, demo 6)', () => {
-  it('resets the password with Face ID and keeps every item', async () => {
-    const s = await signUp('Akosua');
-    await s.agent.post(api('/vault/items')).set('x-csrf-token', s.csrf).send({ encryptedData: seal(s.vaultKey, '{"site":"Bank","password":"keep-me"}') }).expect(201);
-    const elsewhere = await signIn(s);
-
-    const browser = request.agent(app.getHttpServer());
-    const opts = await browser.post(api('/recovery/passkey/options')).expect(200);
-    expect(opts.body.allowCredentials ?? []).toHaveLength(0);
-    const verified = await browser.post(api('/recovery/passkey/verify')).send({ response: s.device.assert(opts.body) }).expect(200);
-    expect(verified.body.email).toBe(s.email);
-
-    // the browser opens the backup with the passkey's PRF key, then re-wraps with a new password
-    const vaultKey = open(s.devicePrf, verified.body.wrappedKeyPasskey);
-    expect(vaultKey.equals(s.vaultKey)).toBe(true);
-    const newPassword = 'a brand new master password';
-    const pw = await passwordMaterial(newPassword);
-    await browser
-      .post(api('/recovery/complete'))
-      .send({ recoveryToken: verified.body.recoveryToken, salt: pw.salt, kdfParams: pw.kdfParams, authProof: pw.authProof, wrappedKeyPw: seal(pw.wrapKey, vaultKey) })
-      .expect(200);
-
-    // old sessions ended, token is single-use
-    await elsewhere.agent.get(api('/vault/items')).expect(401);
-    await browser
-      .post(api('/recovery/complete'))
-      .send({ recoveryToken: verified.body.recoveryToken, salt: pw.salt, kdfParams: pw.kdfParams, authProof: pw.authProof, wrappedKeyPw: seal(pw.wrapKey, vaultKey) })
-      .expect(410);
-
-    // old password no longer works; new one does, and the items are intact
-    const pre = await request(app.getHttpServer()).post(api('/auth/prelogin')).send({ email: s.email });
-    const old = await passwordMaterial(s.password, pre.body.salt);
-    await request(app.getHttpServer()).post(api('/auth/password')).send({ email: s.email, authProof: old.authProof }).expect(401);
-    const back = await signIn({ email: s.email, password: newPassword, device: s.device });
-    const list = await back.agent.get(api('/vault/items')).expect(200);
-    expect(JSON.parse(open(back.vaultKey, list.body.items[0].encryptedData).toString()).password).toBe('keep-me');
-
-    // SR-13: the staff member and IT are told
-    expect(mail.sent.some((m) => m.to === s.email && /was recovered/.test(m.subject) && /this wasn't me/i.test(m.text))).toBe(true);
-    expect(mail.sent.some((m) => m.to === 'it@thebridge.com' && m.text.includes(s.email))).toBe(true);
-  });
-
-  it('refuses a failed Face ID check', async () => {
-    const s = await signUp('Kojo');
-    const opts = await request(app.getHttpServer()).post(api('/recovery/passkey/options')).expect(200);
-    const res = await request(app.getHttpServer()).post(api('/recovery/passkey/verify')).send({ response: s.device.assert(opts.body, { tamper: true }) }).expect(401);
-    expect(res.body.code).toBe('RECOVERY_FAILED');
-    expect(res.body.wrappedKeyPasskey).toBeUndefined();
-  });
-});
-
 describe('Admin (M8, demo 7 and 8)', () => {
   let admin: Staff;
   let target: Staff;
@@ -417,10 +472,11 @@ describe('Admin (M8, demo 7 and 8)', () => {
     await target.agent.get(api('/admin/users')).expect(403);
   });
 
-  it('lists and searches staff with devices and status, never vault data (SR-05)', async () => {
+  it('lists and searches staff with status, never vault data (SR-05)', async () => {
     const res = await adminAgent.get(api(`/admin/users?q=${encodeURIComponent(target.email.slice(0, 12))}`)).expect(200);
     const row = res.body.items.find((u: { email: string }) => u.email === target.email);
-    expect(row).toMatchObject({ status: 'active', devices: 1, role: 'staff' });
+    expect(row).toMatchObject({ status: 'active', role: 'staff' });
+    expect(row.devices).toBeUndefined();
   });
 
   it('disables an account and signs that person out at once (SR-15)', async () => {
@@ -471,8 +527,8 @@ describe('Admin (M8, demo 7 and 8)', () => {
     const details = await Promise.all(list.body.items.map((u: { id: string }) => adminAgent.get(api(`/admin/users/${u.id}`)).expect(200)));
     const everything = JSON.stringify([list.body, ...details.map((d) => d.body)]);
     const [secret] = await db.query(
-      `SELECT u.auth_hash, u.salt, u.wrapped_key_pw, v.encrypted_data, p.wrapped_key_passkey
-       FROM "user" u JOIN vault_item v ON v.user_id = u.id JOIN passkey p ON p.user_id = u.id WHERE u.email = $1 LIMIT 1`,
+      `SELECT u.auth_hash, u.salt, u.wrapped_key_pw, v.encrypted_data
+       FROM "user" u JOIN vault_item v ON v.user_id = u.id WHERE u.email = $1 LIMIT 1`,
       [target.email],
     );
     for (const value of Object.values(secret) as string[]) expect(everything).not.toContain(value);
@@ -528,28 +584,6 @@ describe('Review fixes', () => {
     expect(row).toEqual({ failed_attempts: 0, locked_until: null });
   });
 
-  it('S4: Face ID recovery still works while the password is locked', async () => {
-    const s = await signUp('Locked');
-    const wrong = randomBytes(32).toString('base64');
-    for (let i = 0; i < 5; i++) await request(app.getHttpServer()).post(api('/auth/password')).send({ email: s.email, authProof: wrong });
-    const opts = await request(app.getHttpServer()).post(api('/recovery/passkey/options')).expect(200);
-    await request(app.getHttpServer()).post(api('/recovery/passkey/verify')).send({ response: s.device.assert(opts.body) }).expect(200);
-  });
-
-  it('S4: failed Face ID recoveries lock recovery only, not sign-in', async () => {
-    const s = await signUp('Recov');
-    let last = 0;
-    for (let i = 0; i < 5; i++) {
-      const o = await request(app.getHttpServer()).post(api('/recovery/passkey/options'));
-      last = (await request(app.getHttpServer()).post(api('/recovery/passkey/verify')).send({ response: s.device.assert(o.body, { tamper: true }) })).status;
-    }
-    expect(last).toBe(423);
-    const o = await request(app.getHttpServer()).post(api('/recovery/passkey/options'));
-    await request(app.getHttpServer()).post(api('/recovery/passkey/verify')).send({ response: s.device.assert(o.body) }).expect(423);
-    // sign-in is unaffected: signIn() expects 200 at every step
-    await signIn(s);
-  });
-
   it('S5: sends at most one sign-up email a minute to the same address', async () => {
     const email = uniqueEmail('bomb');
     for (let i = 0; i < 5; i++) await request(app.getHttpServer()).post(api('/signup/start')).send({ email, name: 'B' }).expect(202);
@@ -581,14 +615,21 @@ describe('Review fixes', () => {
     transport.sendMail = async () => {
       throw new Error('SMTP down');
     };
+    // the code check is done before the outage; the password change's alert email then fails
+    const signedIn = await signIn(s);
+    await signedIn.agent.post(api('/account/step-up/send')).set('x-csrf-token', signedIn.csrf).expect(200);
+    await signedIn.agent.post(api('/account/step-up/verify')).set('x-csrf-token', signedIn.csrf).send({ code: lastCode(s.email) }).expect(200);
+    const pre = await request(app.getHttpServer()).post(api('/auth/prelogin')).send({ email: s.email });
+    const current = await passwordMaterial(s.password, pre.body.salt);
+    const next = await passwordMaterial('a new password during outage');
     try {
       await request(app.getHttpServer()).post(api('/signup/start')).send({ email: uniqueEmail('during'), name: 'D' }).expect(202);
-      const opts = await request(app.getHttpServer()).post(api('/recovery/passkey/options'));
-      const v = await request(app.getHttpServer()).post(api('/recovery/passkey/verify')).send({ response: s.device.assert(opts.body) }).expect(200);
-      const pw = await passwordMaterial('a new password during outage');
-      await request(app.getHttpServer())
-        .post(api('/recovery/complete'))
-        .send({ recoveryToken: v.body.recoveryToken, salt: pw.salt, kdfParams: pw.kdfParams, authProof: pw.authProof, wrappedKeyPw: seal(pw.wrapKey, open(s.devicePrf, v.body.wrappedKeyPasskey)) })
+      // sign-in step 1 still answers: the person can ask for the code again once mail is back
+      await request(app.getHttpServer()).post(api('/auth/password')).send({ email: s.email, authProof: current.authProof }).expect(200);
+      await signedIn.agent
+        .post(api('/account/password'))
+        .set('x-csrf-token', signedIn.csrf)
+        .send({ currentAuthProof: current.authProof, salt: next.salt, kdfParams: next.kdfParams, authProof: next.authProof, wrappedKeyPw: seal(next.wrapKey, s.vaultKey) })
         .expect(200);
     } finally {
       transport.sendMail = original;

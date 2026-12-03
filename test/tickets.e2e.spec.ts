@@ -2,9 +2,8 @@
 import { constants, generateKeyPairSync, privateDecrypt, randomBytes } from 'crypto';
 import request from 'supertest';
 import { Housekeeping } from '../src/app.module';
-import { open, passwordMaterial, prfKey, seal } from './helpers/client-crypto';
+import { open, passwordMaterial, seal } from './helpers/client-crypto';
 import { api, startHarness, Staff } from './helpers/harness';
-import { SoftAuthenticator } from './helpers/soft-authenticator';
 
 let h: Awaited<ReturnType<typeof startHarness>>;
 beforeAll(async () => {
@@ -14,62 +13,46 @@ afterAll(async () => {
   await h?.close();
 });
 
-/** Registers a second device from a full session (needs a fresh Face ID check). */
-async function addDevice(s: Staff, agent = s.agent, csrf = s.csrf, name = 'Laptop') {
-  const device = new SoftAuthenticator('localhost', 'http://localhost:5173');
-  const o = await agent.post(api('/passkeys/register/options')).set('x-csrf-token', csrf).send({ deviceName: name }).expect(200);
-  const r = await agent.post(api('/passkeys/register/verify')).set('x-csrf-token', csrf).send({ response: device.register(o.body), deviceName: name, wrappedKeyPasskey: seal(prfKey(), s.vaultKey) }).expect(201);
-  return { device, id: r.body.passkey.id as string };
-}
-
-describe('GH-12 devices and Face ID step-up', () => {
-  it('lists, renames and adds devices, and alerts on a new one with a "This wasn\'t me" link', async () => {
-    const s = await h.signUp('Devi');
-    const added = await addDevice(s);
-    const list = await s.agent.get(api('/passkeys')).expect(200);
-    expect(list.body.map((d: { deviceName: string }) => d.deviceName)).toEqual(["Devi's iPhone", 'Laptop']);
-    const renamed = await s.agent.patch(api(`/passkeys/${added.id}`)).set('x-csrf-token', s.csrf).send({ deviceName: 'Work laptop' }).expect(200);
-    expect(renamed.body.deviceName).toBe('Work laptop');
-    const alert = h.mail.sent.find((m) => m.to === s.email && /new device/.test(m.subject));
-    expect(alert?.text).toMatch(/This wasn't me|this wasn't you/i);
-    expect(alert?.text).toContain('/security/not-me?token=');
-  });
-
-  it('needs a fresh Face ID check to add or remove a device', async () => {
+describe('GH-12 emailed-code step-up (SR-09)', () => {
+  it('a sensitive action needs a code check in the last 5 minutes', async () => {
     const s = await h.signUp('Step');
     await h.staleStepUp(s.email);
-    const add = await s.agent.post(api('/passkeys/register/options')).set('x-csrf-token', s.csrf).send({ deviceName: 'x' }).expect(403);
-    expect(add.body.code).toBe('STEP_UP_REQUIRED');
-    await h.stepUp(s.agent, s.csrf, s.device);
-    const second = await addDevice(s);
-    await h.staleStepUp(s.email);
-    await s.agent.delete(api(`/passkeys/${second.id}`)).set('x-csrf-token', s.csrf).expect(403);
-    await h.stepUp(s.agent, s.csrf, s.device);
-    await s.agent.delete(api(`/passkeys/${second.id}`)).set('x-csrf-token', s.csrf).expect(200);
-    expect(h.mail.sent.some((m) => m.to === s.email && /removed/.test(m.subject))).toBe(true);
+    const next = await passwordMaterial('another new password');
+    const pre = await h.http().post(api('/auth/prelogin')).send({ email: s.email });
+    const current = await passwordMaterial(s.password, pre.body.salt);
+    const body = { currentAuthProof: current.authProof, salt: next.salt, kdfParams: next.kdfParams, authProof: next.authProof, wrappedKeyPw: seal(next.wrapKey, s.vaultKey) };
+    const refused = await s.agent.post(api('/account/password')).set('x-csrf-token', s.csrf).send(body).expect(403);
+    expect(refused.body.code).toBe('STEP_UP_REQUIRED');
+
+    const sent = await s.agent.post(api('/account/step-up/send')).set('x-csrf-token', s.csrf).expect(200);
+    expect(sent.body).toMatchObject({ expiresInMinutes: 10, resendAfterSeconds: 30 });
+    const ok = await s.agent.post(api('/account/step-up/verify')).set('x-csrf-token', s.csrf).send({ code: h.lastCode(s.email) }).expect(200);
+    expect(ok.body).toEqual({ ok: true, validForMinutes: 5 });
+    await s.agent.post(api('/account/password')).set('x-csrf-token', s.csrf).send(body).expect(200);
   });
 
-  it('never removes the last device', async () => {
-    const s = await h.signUp('Last');
-    const [only] = (await s.agent.get(api('/passkeys')).expect(200)).body;
-    const res = await s.agent.delete(api(`/passkeys/${only.id}`)).set('x-csrf-token', s.csrf).expect(409);
-    expect(res.body.code).toBe('LAST_DEVICE');
-  });
-
-  it("can't touch someone else's device", async () => {
-    const a = await h.signUp('Own');
-    const b = await h.signUp('Other');
-    const [theirs] = (await b.agent.get(api('/passkeys')).expect(200)).body;
-    await a.agent.patch(api(`/passkeys/${theirs.id}`)).set('x-csrf-token', a.csrf).send({ deviceName: 'mine now' }).expect(404);
+  it('wrong step-up codes count toward the lockout, and the lock ends the session', async () => {
+    const s = await h.signUp('Guess');
+    let last = 0;
+    for (let i = 0; i < 5; i++) {
+      await h.db.query(`UPDATE otp_code SET created_at = created_at - interval '31 seconds'`);
+      await s.agent.post(api('/account/step-up/send')).set('x-csrf-token', s.csrf).expect(200);
+      const wrong = String((Number(h.lastCode(s.email)) + 1) % 1_000_000).padStart(6, '0');
+      const r = await s.agent.post(api('/account/step-up/verify')).set('x-csrf-token', s.csrf).send({ code: wrong });
+      last = r.status;
+      if (i < 4) expect(r.body.code).toBe('OTP_INVALID');
+    }
+    expect(last).toBe(423);
+    await s.agent.get(api('/vault/items')).expect(401);
   });
 });
 
 describe('GH-07 my profile', () => {
-  it('returns my details and devices, and nothing secret', async () => {
+  it('returns my details, and nothing secret', async () => {
     const s = await h.signUp('Profile');
     const res = await s.agent.get(api('/account')).expect(200);
     expect(res.body).toMatchObject({ email: s.email, name: 'Profile', role: 'staff', needsCompanyCopy: false });
-    expect(res.body.devices).toEqual([expect.objectContaining({ deviceName: "Profile's iPhone" })]);
+    expect(res.body.devices).toBeUndefined();
     const text = JSON.stringify(res.body);
     for (const secret of ['authHash', 'auth_hash', 'salt', 'wrappedKey', 'encryptedData', 'publicKey', 'credentialId']) expect(text).not.toContain(secret);
     await h.http().get(api('/account')).expect(401);
@@ -77,7 +60,7 @@ describe('GH-07 my profile', () => {
 });
 
 describe('GH-13 change master password and sessions', () => {
-  it('changes the password with the current one + Face ID, ends other sessions, keeps the vault', async () => {
+  it('changes the password with the current one + an emailed code, ends other sessions, keeps the vault', async () => {
     const s = await h.signUp('Pass');
     await s.agent.post(api('/vault/items')).set('x-csrf-token', s.csrf).send({ encryptedData: seal(s.vaultKey, 'keep me') }).expect(201);
     const other = await h.signIn(s);
@@ -93,7 +76,7 @@ describe('GH-13 change master password and sessions', () => {
     await other.agent.get(api('/vault/items')).expect(401);
     await s.agent.get(api('/vault/items')).expect(200);
 
-    const back = await h.signIn({ email: s.email, password: 'a brand new master password', device: s.device });
+    const back = await h.signIn({ email: s.email, password: 'a brand new master password' });
     const list = await back.agent.get(api('/vault/items')).expect(200);
     expect(open(back.vaultKey, list.body.items[0].encryptedData).toString()).toBe('keep me');
     expect(h.mail.sent.some((m) => m.to === s.email && /password was changed/.test(m.subject))).toBe(true);
@@ -125,7 +108,7 @@ describe('GH-13 change master password and sessions', () => {
     expect(after.wrapped_key_company).toBe(before.wrapped_key_company);
   });
 
-  it('needs a fresh Face ID check to change the password', async () => {
+  it('needs a fresh emailed-code check to change the password', async () => {
     const s = await h.signUp('Stale');
     await h.staleStepUp(s.email);
     const next = await passwordMaterial('another new password');
@@ -176,58 +159,33 @@ describe('GH-14 trash', () => {
 });
 
 describe('GH-18 my activity', () => {
-  it('shows sign-ins, failures and device changes, newest first, without other people', async () => {
+  it('shows sign-ins and failures, newest first, without other people', async () => {
     const s = await h.signUp('Act');
     await h.http().post(api('/auth/password')).send({ email: s.email, authProof: randomBytes(32).toString('base64') }).expect(401);
+    // a wrong emailed code
+    const pre = await h.http().post(api('/auth/prelogin')).send({ email: s.email });
+    const pw = await passwordMaterial(s.password, pre.body.salt);
+    const browser = request.agent(h.app.getHttpServer());
+    const step1 = await browser.post(api('/auth/password')).send({ email: s.email, authProof: pw.authProof }).expect(200);
+    const wrong = String((Number(h.lastCode(s.email)) + 1) % 1_000_000).padStart(6, '0');
+    await browser.post(api('/auth/code')).set('x-csrf-token', step1.body.csrfToken).send({ code: wrong }).expect(401);
     await h.signIn(s);
     const res = await s.agent.get(api('/account/activity')).expect(200);
     const labels = res.body.items.map((i: { label: string }) => i.label);
     expect(labels[0]).toBe('Signed in');
-    expect(labels).toEqual(expect.arrayContaining(['Wrong master password', 'Device added']));
+    expect(labels).toEqual(expect.arrayContaining(['Wrong master password', 'Wrong sign-in code']));
+    const other = await h.signUp('Elsewhere');
+    expect(res.body.items.some((i: { event: string }) => i.event === 'signup.completed')).toBe(false);
+    expect(JSON.stringify(res.body)).not.toContain(other.email);
     const times = res.body.items.map((i: { at: string }) => new Date(i.at).getTime());
     expect([...times].sort((x, y) => y - x)).toEqual(times);
-  });
-});
-
-describe('GH-15 lost device, password known', () => {
-  it('adds a new device with the emailed link + master password', async () => {
-    const s = await h.signUp('Lost');
-    await s.agent.post(api('/vault/items')).set('x-csrf-token', s.csrf).send({ encryptedData: seal(s.vaultKey, 'still here') }).expect(201);
-    await h.http().post(api('/recovery/device/start')).send({ email: s.email }).expect(202);
-    const token = h.lastLink(s.email, '/recover/device?token=');
-    const pre = await h.http().post(api('/auth/prelogin')).send({ email: s.email });
-    const pw = await passwordMaterial(s.password, pre.body.salt);
-
-    const browser = request.agent(h.app.getHttpServer());
-    await browser.post(api('/recovery/device/verify')).send({ token, authProof: randomBytes(32).toString('base64') }).expect(401);
-    const v = await browser.post(api('/recovery/device/verify')).send({ token, authProof: pw.authProof }).expect(200);
-    await browser.get(api('/vault/items')).expect(401); // enrolment session only
-    const vaultKey = open(pw.wrapKey, v.body.vault.wrappedKeyPw);
-
-    const phone = new SoftAuthenticator('localhost', 'http://localhost:5173');
-    const o = await browser.post(api('/passkeys/register/options')).set('x-csrf-token', v.body.csrfToken).send({ deviceName: 'New phone' }).expect(200);
-    const r = await browser.post(api('/passkeys/register/verify')).set('x-csrf-token', v.body.csrfToken).send({ response: phone.register(o.body), deviceName: 'New phone', wrappedKeyPasskey: seal(prfKey(), vaultKey) }).expect(201);
-    const list = await browser.get(api('/vault/items')).expect(200);
-    expect(open(vaultKey, list.body.items[0].encryptedData).toString()).toBe('still here');
-    expect(r.body.csrfToken).toBeTruthy();
-
-    await h.signIn({ email: s.email, password: s.password, device: phone });
-    await browser.post(api('/recovery/device/verify')).send({ token, authProof: pw.authProof }).expect(400); // link used
-    expect(h.mail.sent.some((m) => m.to === 'it@thebridge.com' && m.text.includes(s.email))).toBe(true);
-  });
-
-  it('answers the same for unknown emails and sends nothing', async () => {
-    const before = h.mail.sent.length;
-    const res = await h.http().post(api('/recovery/device/start')).send({ email: 'nobody@thebridge.com' }).expect(202);
-    expect(res.body.message).toMatch(/If this email has an account/);
-    expect(h.mail.sent.length).toBe(before);
   });
 });
 
 describe("GH-17 'This wasn't me'", () => {
   it('signs out everywhere, tells IT, and works once', async () => {
     const s = await h.signUp('Notme');
-    await addDevice(s);
+    await h.stepUp(s.agent, s.csrf, s.email); // any email with a not-me link will do; the code email has one
     const other = await h.signIn(s);
     const token = h.lastLink(s.email, '/security/not-me?token=');
     const res = await h.http().post(api('/security/not-me')).send({ token }).expect(200);
@@ -258,18 +216,18 @@ describe('GH-19 admin audit log, settings and step-up', () => {
     await s.agent.get(api('/admin/audit')).expect(403);
   });
 
-  it('needs a fresh Face ID check for admin changes', async () => {
+  it('needs a fresh emailed-code check for admin changes', async () => {
     const s = await h.signUp('Target');
     const [{ id }] = await h.db.query(`SELECT id FROM "user" WHERE email = $1`, [s.email]);
     await h.staleStepUp(admin.email);
     const res = await adminSession.agent.post(api(`/admin/users/${id}/unlock`)).set('x-csrf-token', adminSession.csrf).expect(403);
     expect(res.body.code).toBe('STEP_UP_REQUIRED');
-    await h.stepUp(adminSession.agent, adminSession.csrf, admin.device);
+    await h.stepUp(adminSession.agent, adminSession.csrf, admin.email);
     await adminSession.agent.post(api(`/admin/users/${id}/unlock`)).set('x-csrf-token', adminSession.csrf).expect(200);
   });
 
   it('changes settings (logged), and the new rules take effect', async () => {
-    await h.stepUp(adminSession.agent, adminSession.csrf, admin.device);
+    await h.stepUp(adminSession.agent, adminSession.csrf, admin.email);
     const before = (await adminSession.agent.get(api('/admin/settings')).expect(200)).body;
     const put = await adminSession.agent.put(api('/admin/settings')).set('x-csrf-token', adminSession.csrf).send({ lockoutMaxAttempts: 3, allowedEmailDomains: ['thebridge.com', 'bridge.example'] }).expect(200);
     expect(put.body.lockoutMaxAttempts).toBe(3);
@@ -290,7 +248,7 @@ describe('GH-19 admin audit log, settings and step-up', () => {
   });
 
   it('rejects settings that would break things', async () => {
-    await h.stepUp(adminSession.agent, adminSession.csrf, admin.device);
+    await h.stepUp(adminSession.agent, adminSession.csrf, admin.email);
     await adminSession.agent.put(api('/admin/settings')).set('x-csrf-token', adminSession.csrf).send({ allowedEmailDomains: [] }).expect(400);
     await adminSession.agent.put(api('/admin/settings')).set('x-csrf-token', adminSession.csrf).send({ lockoutMaxAttempts: 1 }).expect(400);
   });
@@ -314,7 +272,7 @@ describe('GH-16 full recovery with the company key', () => {
     return { oneOff, recoveryToken: v.body.recoveryToken as string, requestId: v.body.requestId as string };
   }
 
-  it('one admin approves; the browser opens the vault key; old devices are removed; every item survives', async () => {
+  it('one admin approves; the browser opens the vault key; every item survives; sign-in needs the new password + a code', async () => {
     const s = await h.signUp('Forgot');
     await s.agent.post(api('/vault/items')).set('x-csrf-token', s.csrf).send({ encryptedData: seal(s.vaultKey, 'bank pin') }).expect(201);
     const { oneOff, recoveryToken, requestId } = await request_(s);
@@ -337,18 +295,13 @@ describe('GH-16 full recovery with the company key', () => {
       .post(api('/recovery/full/complete'))
       .send({ recoveryToken, salt: pw.salt, kdfParams: pw.kdfParams, authProof: pw.authProof, wrappedKeyPw: seal(pw.wrapKey, vaultKey) })
       .expect(200);
+    expect(done.body).toEqual({ ok: true, next: 'sign_in' });
     await s.agent.get(api('/vault/items')).expect(401); // old sessions ended
-    const phone = new SoftAuthenticator('localhost', 'http://localhost:5173');
-    const o = await browser.post(api('/passkeys/register/options')).set('x-csrf-token', done.body.csrfToken).send({ deviceName: 'Replacement' }).expect(200);
-    await browser.post(api('/passkeys/register/verify')).set('x-csrf-token', done.body.csrfToken).send({ response: phone.register(o.body), deviceName: 'Replacement', wrappedKeyPasskey: seal(prfKey(), vaultKey) }).expect(201);
-    expect((await browser.get(api('/passkeys')).expect(200)).body.map((d: { deviceName: string }) => d.deviceName)).toEqual(['Replacement']);
+    await browser.get(api('/vault/items')).expect(401); // completing recovery is not a sign-in
 
-    const back = await h.signIn({ email: s.email, password: 'recovered master password', device: phone });
+    const back = await h.signIn({ email: s.email, password: 'recovered master password' });
     const list = await back.agent.get(api('/vault/items')).expect(200);
     expect(open(back.vaultKey, list.body.items[0].encryptedData).toString()).toBe('bank pin');
-    // the old phone can no longer do Face ID recovery
-    const ro = await h.http().post(api('/recovery/passkey/options'));
-    await h.http().post(api('/recovery/passkey/verify')).send({ response: s.device.assert(ro.body) }).expect(401);
     expect(h.mail.sent.some((m) => m.to === 'it@thebridge.com' && m.text.includes(s.email) && /recovered/.test(m.subject))).toBe(true);
   });
 
@@ -360,17 +313,40 @@ describe('GH-16 full recovery with the company key', () => {
     const s = await h.signUp('Denied');
     const r = await request_(s);
     await adminSession.agent.post(api(`/admin/recoveries/${r.requestId}/reject`)).set('x-csrf-token', adminSession.csrf).send({ reason: 'Could not confirm by phone' }).expect(200);
-    const st = await h.http().post(api('/recovery/full/status')).send({ recoveryToken: r.recoveryToken });
-    expect(st.status).toBe(410); // token cleared on rejection
+    // the browser that asked sees the rejection and the reason, not just "expired"
+    const st = await h.http().post(api('/recovery/full/status')).send({ recoveryToken: r.recoveryToken }).expect(200);
+    expect(st.body).toMatchObject({ status: 'rejected', reason: 'Could not confirm by phone', rewrappedKey: null });
     expect(h.mail.sent.some((m) => m.to === s.email && /not approved/.test(m.subject) && m.text.includes('Could not confirm by phone'))).toBe(true);
+
+    // the kept token can't finish a recovery
+    const pw = await passwordMaterial('would-be new password');
+    const done = await h
+      .http()
+      .post(api('/recovery/full/complete'))
+      .send({ recoveryToken: r.recoveryToken, salt: pw.salt, kdfParams: pw.kdfParams, authProof: pw.authProof, wrappedKeyPw: seal(pw.wrapKey, s.vaultKey) })
+      .expect(409);
+    expect(done.body.code).toBe('NOT_APPROVED');
+
+    // and it stops answering at the request's normal expiry
+    await h.db.query(`UPDATE recovery_request SET expires_at = now() - interval '1 second' WHERE id = $1`, [r.requestId]);
+    await h.http().post(api('/recovery/full/status')).send({ recoveryToken: r.recoveryToken }).expect(410);
   });
 
-  it('approval needs a fresh Face ID check', async () => {
+  it('a request replaced by a newer one reads as expired', async () => {
+    const s = await h.signUp('Twice');
+    const first = await request_(s);
+    await h.db.query(`DELETE FROM mail_send WHERE kind = 'recovery_link'`); // skip the one-email-a-minute cooldown
+    await request_(s);
+    const st = await h.http().post(api('/recovery/full/status')).send({ recoveryToken: first.recoveryToken }).expect(410);
+    expect(st.body.code).toBe('RECOVERY_EXPIRED');
+  });
+
+  it('approval needs a fresh emailed-code check', async () => {
     const s = await h.signUp('Waiting');
     const r = await request_(s);
     await h.staleStepUp(admin.email);
     await adminSession.agent.post(api(`/admin/recoveries/${r.requestId}/approve`)).set('x-csrf-token', adminSession.csrf).expect(403);
-    await h.stepUp(adminSession.agent, adminSession.csrf, admin.device);
+    await h.stepUp(adminSession.agent, adminSession.csrf, admin.email);
   });
 
   it('the recovery-key service refuses callers without the token, and never returns the key in the clear', async () => {

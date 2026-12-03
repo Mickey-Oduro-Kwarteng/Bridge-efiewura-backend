@@ -6,15 +6,14 @@
  *   Terminal 2:  npm run demo                 (pauses between steps: press Enter)
  *                npm run demo -- --no-pause   (runs straight through)
  *
- * Face ID is played by a software passkey (the same one the tests use), so it runs on any machine.
- * Creates throwaway accounts named demo.*@<first allowed domain>. Needs the dev inbox to read emailed links.
+ * Emailed links and codes are read from the dev inbox, standing in for each person's mailbox.
+ * Creates throwaway accounts named demo.*@<first allowed domain>. Step 6 needs the company recovery key set up.
  */
-import { randomBytes } from 'crypto';
+import { constants, generateKeyPairSync, privateDecrypt, randomBytes } from 'crypto';
 import { createInterface } from 'readline/promises';
 import { Client } from 'pg';
 import { loadDotEnv } from '../src/config/dotenv';
-import { open, passwordMaterial, prfKey, seal } from '../test/helpers/client-crypto';
-import { SoftAuthenticator } from '../test/helpers/soft-authenticator';
+import { open, passwordMaterial, seal } from '../test/helpers/client-crypto';
 
 loadDotEnv();
 const BASE = process.env.DEMO_API ?? `http://localhost:${process.env.PORT ?? 3000}/api/v1`;
@@ -49,14 +48,17 @@ class Browser {
   }
 }
 
-async function inboxLink(to: string): Promise<string> {
+/** The newest email to this address whose text matches; the dev inbox stands in for their mailbox. */
+async function fromInbox(to: string, pattern: RegExp, what: string): Promise<string> {
   const res = await fetch(`${BASE}/dev/inbox`);
   if (res.status === 404) throw new Error('The dev inbox is off. Set DEV_INBOX=true (and NODE_ENV=development) in .env and restart the API.');
   const mails = (await res.json()) as { to: string; text: string }[];
-  const m = mails.find((x) => x.to === to && /token=/.test(x.text));
-  if (!m) throw new Error(`No email with a link for ${to}`);
-  return m.text.match(/token=([A-Za-z0-9_-]+)/)![1];
+  const m = mails.find((x) => x.to === to && pattern.test(x.text));
+  if (!m) throw new Error(`No ${what} email for ${to}`);
+  return m.text.match(pattern)![1];
 }
+const inboxLink = (to: string, path = 'token=') => fromInbox(to, new RegExp(`${path.replace('?', '\\?')}([A-Za-z0-9_-]+)`), 'link');
+const inboxCode = (to: string) => fromInbox(to, /^\s+(\d{6})$/m, 'code');
 
 async function signUp(domain: string, name: string, password: string) {
   const email = `demo.${name.toLowerCase()}.${randomBytes(3).toString('hex')}@${domain}`;
@@ -72,21 +74,18 @@ async function signUp(domain: string, name: string, password: string) {
     wrappedKeyCompany = publicEncrypt({ key: config.recoveryPublicKey, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, vaultKey).toString('base64');
   }
   await b.call('POST', '/signup/complete', { token, salt: pw.salt, kdfParams: pw.kdfParams, authProof: pw.authProof, wrappedKeyPw: seal(pw.wrapKey, vaultKey), wrappedKeyCompany });
-  const device = new SoftAuthenticator(new URL(ORIGIN).hostname, ORIGIN);
-  const prf = prfKey();
-  const opts = await b.call('POST', '/passkeys/register/options', { deviceName: `${name}'s iPhone` });
-  await b.call('POST', '/passkeys/register/verify', { response: device.register(opts.data as never), deviceName: `${name}'s iPhone`, wrappedKeyPasskey: seal(prf, vaultKey) });
-  return { email, name, password, b, vaultKey, device, prf };
+  return { email, name, password, b, vaultKey };
 }
 
-async function signIn(email: string, password: string, device: SoftAuthenticator) {
+/** Password, then the code from the email. */
+async function signIn(email: string, password: string) {
   const b = new Browser();
   const pre = await b.call('POST', '/auth/prelogin', { email });
   const pw = await passwordMaterial(password, pre.data.salt);
   await b.call('POST', '/auth/password', { email, authProof: pw.authProof });
-  const opts = await b.call('POST', '/auth/passkey/options');
-  const done = await b.call('POST', '/auth/passkey', { response: device.assert(opts.data as never) });
-  return { b, done, vaultKey: done.status === 200 ? open(pw.wrapKey, done.data.vault.wrappedKeyPw) : null };
+  const code = await inboxCode(email);
+  const done = await b.call('POST', '/auth/code', { code });
+  return { b, done, code, vaultKey: done.status === 200 ? open(pw.wrapKey, done.data.vault.wrappedKeyPw) : null };
 }
 
 async function main() {
@@ -101,10 +100,10 @@ async function main() {
   shown(`POST /signup/start someone@gmail.com → ${personal.status} ${personal.data.code}: "${personal.data.message}"`);
   ok('A personal email is refused.');
 
-  await step(2, 'Sign up: confirm the email, set a master password, register Face ID');
+  await step(2, 'Sign up: confirm the email, set a master password');
   const ama = await signUp(domain, 'Ama', 'correct horse battery staple');
   say(`Signed up ${ama.email}. The confirm link worked once; the password never left the "browser".`);
-  ok('Account is usable only now that Face ID is registered.');
+  ok('Signed in straight away: the link proved the mailbox, and the password was just set.');
 
   await step(3, 'Save three passwords. They are encrypted before they leave the browser');
   const items = [
@@ -117,15 +116,16 @@ async function main() {
   for (const i of list.data.items) shown(`server returns: ${String(i.encryptedData).slice(0, 48)}…  → browser shows: ${JSON.parse(open(ama.vaultKey, i.encryptedData).toString()).site}`);
   ok('Three items saved; the server only ever saw ciphertext.');
 
-  await step(4, 'Sign in: the password alone opens nothing; Face ID completes it');
+  await step(4, 'Sign in: the password alone opens nothing; the emailed code completes it');
   const half = new Browser();
   const pre = await half.call('POST', '/auth/prelogin', { email: ama.email });
   const pw = await passwordMaterial(ama.password, pre.data.salt);
   const s1 = await half.call('POST', '/auth/password', { email: ama.email, authProof: pw.authProof });
   const blocked = await half.call('GET', '/vault/items');
   shown(`password step → ${s1.status} (next: ${s1.data.next}); vault with only the password → ${blocked.status} ${blocked.data.code}`);
-  const full = await signIn(ama.email, ama.password, ama.device);
-  shown(`Face ID step → ${full.done.status}; vault → ${(await full.b.call('GET', '/vault/items')).status}`);
+  shown(`code emailed to ${s1.data.sentTo}, valid ${s1.data.expiresInMinutes} minutes`);
+  const full = await signIn(ama.email, ama.password);
+  shown(`code ${full.code} from the email → ${full.done.status}; vault → ${(await full.b.call('GET', '/vault/items')).status}`);
   ok('Two steps, every time.');
 
   await step(5, 'Five wrong passwords lock the account for 15 minutes');
@@ -139,26 +139,40 @@ async function main() {
   shown(`even the right password now → ${locked.status} ${locked.data.code}, until ${locked.data.retryAfter}`);
   ok('Locked. The same happens for emails with no account, so nobody can find out who has one.');
 
-  await step(6, 'Forgot the master password: recover with Face ID, keep every item');
-  const r = new Browser();
-  const ropts = await r.call('POST', '/recovery/passkey/options');
-  const rv = await r.call('POST', '/recovery/passkey/verify', { response: ama.device.assert(ropts.data as never) });
-  const vaultKey = open(ama.prf, rv.data.wrappedKeyPasskey);
-  const newPw = await passwordMaterial('a brand new master password');
-  const done = await r.call('POST', '/recovery/complete', { recoveryToken: rv.data.recoveryToken, salt: newPw.salt, kdfParams: newPw.kdfParams, authProof: newPw.authProof, wrappedKeyPw: seal(newPw.wrapKey, vaultKey) });
-  shown(`Face ID → backup of the vault key released; new password set → ${done.status}`);
-  const back = await signIn(ama.email, 'a brand new master password', ama.device);
-  const after = await back.b.call('GET', '/vault/items');
-  shown(`signed in with the new password; items still readable: ${after.data.items.map((i: { encryptedData: string }) => JSON.parse(open(back.vaultKey!, i.encryptedData).toString()).site).join(', ')}`);
-  ok('Recovered. Ama and IT were emailed, with a "This wasn\'t me" link.');
+  // An admin for steps 6 and 7.
+  const db = process.env.DATABASE_URL ? new Client({ connectionString: process.env.DATABASE_URL }) : null;
+  if (!db) throw new Error('Set DATABASE_URL so the demo can make the admin and show the database.');
+  await db.connect();
+  const admin = await signUp(domain, 'Admin', 'admin master password 123');
+  await db.query(`UPDATE "user" SET role = 'admin' WHERE email = $1`, [admin.email]);
+  const adm = await signIn(admin.email, admin.password);
+
+  await step(6, 'Forgot the master password: an admin approves, every item is kept');
+  let back = full;
+  if (!config.recoveryPublicKey) {
+    say('Skipped: no company recovery key is set up (npm run generate-recovery-key, then RECOVERY_PUBLIC_KEY_FILE).');
+  } else {
+    const r = new Browser();
+    await r.call('POST', '/recovery/full/start', { email: ama.email });
+    const token = await inboxLink(ama.email, '/recover/full?token=');
+    const oneOff = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const v = await r.call('POST', '/recovery/full/verify', { token, recipientPublicKey: oneOff.publicKey.export({ type: 'spki', format: 'der' }).toString('base64') });
+    shown(`Ama's browser makes a one-off key and asks → ${v.status} (${v.data.status})`);
+    const approve = await adm.b.call('POST', `/admin/recoveries/${v.data.requestId}/approve`);
+    shown(`the admin checks with Ama by phone, then approves → ${approve.status}`);
+    const st = await r.call('POST', '/recovery/full/status', { recoveryToken: v.data.recoveryToken });
+    const vaultKey = privateDecrypt({ key: oneOff.privateKey, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: 'sha256' }, Buffer.from(st.data.rewrappedKey, 'base64'));
+    shown('the vault key comes back encrypted to the one-off key: only Ama\'s browser opens it');
+    const newPw = await passwordMaterial('a brand new master password');
+    const done = await r.call('POST', '/recovery/full/complete', { recoveryToken: v.data.recoveryToken, salt: newPw.salt, kdfParams: newPw.kdfParams, authProof: newPw.authProof, wrappedKeyPw: seal(newPw.wrapKey, vaultKey) });
+    shown(`new master password set → ${done.status}; every old session ended`);
+    back = await signIn(ama.email, 'a brand new master password');
+    const after = await back.b.call('GET', '/vault/items');
+    shown(`signed in with the new password + a code; items still readable: ${after.data.items.map((i: { encryptedData: string }) => JSON.parse(open(back.vaultKey!, i.encryptedData).toString()).site).join(', ')}`);
+    ok('Recovered. Ama and IT were emailed, with a "This wasn\'t me" link.');
+  }
 
   await step(7, 'An admin disables someone: they are signed out at once');
-  const admin = await signUp(domain, 'Admin', 'admin master password 123');
-  const db = process.env.DATABASE_URL ? new Client({ connectionString: process.env.DATABASE_URL }) : null;
-  if (db) await db.connect();
-  if (!db) throw new Error('Set DATABASE_URL so the demo can make the admin and show the database.');
-  await db.query(`UPDATE "user" SET role = 'admin' WHERE email = $1`, [admin.email]);
-  const adm = await signIn(admin.email, admin.password, admin.device);
   const found = await adm.b.call('GET', `/admin/users?q=${encodeURIComponent(ama.email)}`);
   const id = found.data.items[0].id;
   shown(`Ama's vault before → ${(await back.b.call('GET', '/vault/items')).status}`);
