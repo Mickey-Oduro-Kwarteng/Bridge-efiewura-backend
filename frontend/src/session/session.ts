@@ -3,7 +3,6 @@
  *
  *   loading     checking the session on page load
  *   signed-out  no session
- *   enrolling   signed up / recovered; setting up Face ID on this device (vault key in memory)
  *   locked      the server session is valid but the vault key is gone (page reload, or locked):
  *               the person signs in again to open it
  *   unlocked    signed in with the vault key in memory
@@ -18,7 +17,7 @@ import { wipe } from '@/crypto/encoding'
 import type { VaultKey } from '@/crypto/gatehouse'
 import { createStore } from '@/lib/store'
 
-export type SessionStatus = 'loading' | 'signed-out' | 'enrolling' | 'locked' | 'unlocked'
+export type SessionStatus = 'loading' | 'signed-out' | 'locked' | 'unlocked'
 
 /** Why the person ended up signed out; the sign-in page can explain it. */
 export type SignedOutReason =
@@ -26,7 +25,7 @@ export type SignedOutReason =
   | 'idle' // inactive for idleTimeoutMinutes
   | 'session-ended' // the server ended it (expired, signed out elsewhere, disabled by an admin)
   | 'password-changed' // after a recovery: sign in with the new password
-  | 'unfinished-setup' // reloaded in the middle of sign-up / recovery
+  | 'unfinished-sign-in' // reloaded while waiting for the emailed code
 
 export type SessionState = {
   status: SessionStatus
@@ -66,7 +65,7 @@ function dropKey() {
   vaultKey = null
 }
 
-/** Replaces the key; the old one is wiped unless it's the same buffer (sign-up hands the same key on). */
+/** Replaces the key; the old one is wiped unless it's the same buffer. */
 function setKey(key: VaultKey) {
   if (vaultKey !== key) wipe(vaultKey)
   vaultKey = key
@@ -111,9 +110,9 @@ export async function bootstrap() {
       sessionStore.set({ status: 'locked', user: s.user, signedOutReason: null })
       return
     }
-    // A half-finished sign-in or set-up can't continue without what was in memory.
+    // A half-finished sign-in can't continue: the key derived from the password was in memory.
     await api.auth.logout().catch(() => undefined)
-    markSignedOut(s.stage === 'enrol' ? 'unfinished-setup' : null, { broadcast: false })
+    markSignedOut('unfinished-sign-in', { broadcast: false })
   } catch (e) {
     if (!isApiError(e, 'NOT_SIGNED_IN')) console.warn('[session] could not check the session', e)
     markSignedOut(null, { broadcast: false })
@@ -123,12 +122,6 @@ export async function bootstrap() {
 export function markUnlocked(user: UserBrief, key: VaultKey) {
   setKey(key)
   sessionStore.set({ status: 'unlocked', user, signedOutReason: null, unlockedAt: Date.now() })
-}
-
-/** Between an enrol session and a registered passkey (sign-up, device or full recovery). */
-export function markEnrolling(user: UserBrief | null, key: VaultKey) {
-  setKey(key)
-  sessionStore.set({ status: 'enrolling', user, signedOutReason: null })
 }
 
 /** Closes the vault but keeps the server session (e.g. a "lock now" button). */
