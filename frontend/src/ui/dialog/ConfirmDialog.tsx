@@ -10,7 +10,7 @@ type Props = {
   description: ReactNode
   confirmLabel: string
   cancelLabel?: string
-  /** 'danger' for things that can't be undone (delete for good, remove a device). */
+  /** 'danger' for things that can't be undone (delete for good, disable an account). */
   tone?: 'danger' | 'default'
   busy?: boolean
   icon?: ReactNode
