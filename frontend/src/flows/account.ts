@@ -6,8 +6,8 @@ import { loadConfig, requireVaultKey, sessionStore } from '@/session/session'
 import { withStepUp } from './step-up'
 
 /**
- * US-20: change the master password. The vault key itself doesn't change, so items, device
- * backups and the company copy stay valid. Needs Face ID in the last 5 minutes (asked for
+ * US-20: change the master password. The vault key itself doesn't change, so items and the
+ * company copy stay valid. Needs an emailed-code check in the last 5 minutes (asked for
  * automatically). Every other session ends. Adds the company recovery copy if it was missing.
  */
 export async function changeMasterPassword(current: string, next: string) {

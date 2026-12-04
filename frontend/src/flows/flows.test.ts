@@ -1,7 +1,8 @@
 /**
- * End-to-end: every user flow, run against the mock API (MSW in Node) with the mock passkey.
- * This is the same path the pages will take, so when these pass, the core logic works; and when
- * the real backend is plugged in, these flows are what gets exercised.
+ * End-to-end: every user flow, run against the mock API (MSW in Node). Sign-in codes are read
+ * from the mock inbox, as a person would read their email. This is the same path the pages take,
+ * so when these pass, the core logic works; and when the real backend is plugged in, these flows
+ * are what gets exercised.
  */
 import { setupServer } from 'msw/node'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,14 +15,6 @@ import { handlers } from '@/mocks/handlers'
 import { setMockLatency } from '@/mocks/kit'
 import { buildSeed, SEED_ACCOUNTS } from '@/mocks/seed'
 import { SAMPLE_ITEMS } from '@/mocks/seed-data'
-import { setAuthenticator } from '@/passkey'
-import {
-  mockAuthenticator,
-  mockCredentials,
-  setMockPasskeyPrompt,
-  type MockCredential,
-} from '@/passkey/mock'
-import { PasskeyCancelledError } from '@/passkey/types'
 import { getVaultKey, sessionStore, signOut, bootstrap } from '@/session/session'
 import {
   addItem,
@@ -37,53 +30,63 @@ import {
   deleteForever,
 } from '@/vault/vault'
 import { changeMasterPassword, listSessions } from './account'
-import { approveRecovery, listRecoveries, listStaff, setStaffActive } from './admin'
-import { listDevices, removeDevice } from './devices'
+import { approveRecovery, listRecoveries, listStaff, rejectRecovery, setStaffActive } from './admin'
 import {
   checkFullRecovery,
   completeFullRecovery,
-  finishDeviceRecovery,
   pendingFullRecovery,
   reportNotMe,
-  startDeviceRecovery,
   startFullRecovery,
   submitFullRecovery,
-  verifyDeviceRecovery,
-  verifyWithFaceId,
 } from './recovery'
 import { signInPassword } from './sign-in'
-import { checkSignupLink, createAccount, finishSignup, startSignup } from './sign-up'
+import { checkSignupLink, createAccount, startSignup } from './sign-up'
+import { setStepUpHandler, StepUpCancelledError } from './step-up'
 
 const [AMA, KOFI] = SEED_ACCOUNTS
 const server = setupServer(...handlers)
 
-let seed: { db: MockDb; creds: MockCredential[] }
+let seed: MockDb
+let stepUps = 0
 
 beforeAll(async () => {
   server.listen({ onUnhandledFrame: 'error' })
   setApiBaseUrl('http://localhost/api/v1')
   setMockLatency(0, 0)
-  setAuthenticator(mockAuthenticator)
   // Seeding costs real Argon2id and RSA key generation: do it once, restore it before each test.
-  const db = await buildSeed()
-  seed = { db: structuredClone(db), creds: mockCredentials.all() }
+  seed = structuredClone(await buildSeed())
 })
 
 afterAll(() => server.close())
 
 beforeEach(() => {
   vi.useRealTimers()
-  saveDb(structuredClone(seed.db))
-  mockCredentials.clear()
-  seed.creds.forEach((c) => mockCredentials.add(c))
+  saveDb(structuredClone(seed))
   csrf.set(null)
   sessionStore.set({ status: 'signed-out', user: null, config: null, signedOutReason: null })
-  setMockPasskeyPrompt(async () => 'allow')
+  // "Confirm it's you": the person reads the code from their email and types it in.
+  stepUps = 0
+  setStepUpHandler(async (check) => {
+    stepUps++
+    await check.send()
+    await check.verify(await codeFromInbox(sessionStore.get().user!.email))
+  })
 })
+
+/** The newest 6-digit code emailed to `to`. */
+async function codeFromInbox(to: string): Promise<string> {
+  const mails = await api.system.devInbox()
+  const code = mails
+    .filter((m) => m.to === to)
+    .map((m) => m.text.match(/^\s+(\d{6})\s*$/m)?.[1])
+    .find(Boolean)
+  if (!code) throw new Error(`No code for ${to}`)
+  return code
+}
 
 async function signIn(email: string, password: string) {
   const step = await signInPassword(email, password)
-  await step.completeWithPasskey()
+  await step.submitCode(await codeFromInbox(email))
 }
 
 /** The link in the latest email to `to`, as its token. */
@@ -97,14 +100,15 @@ async function tokenFromInbox(to: string, path: string): Promise<string> {
 
 const sites = () => vaultStore.get().items.map((i) => i.data?.site)
 
-/** Moves the clock on, e.g. past the 5-minute Face ID window. Only Date is faked. */
-function advanceMinutes(m: number) {
+/** Moves the clock on, e.g. past the 5-minute step-up window. Only Date is faked. */
+function advanceSeconds(s: number) {
   vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(Date.now() + m * 60_000)
+  vi.setSystemTime(Date.now() + s * 1000)
 }
+const advanceMinutes = (m: number) => advanceSeconds(m * 60)
 
 describe('sign-in', () => {
-  it('password then Face ID opens the vault and decrypts every item', async () => {
+  it('password then the emailed code opens the vault and decrypts every item', async () => {
     await signIn(AMA.email, AMA.password)
     expect(sessionStore.get()).toMatchObject({
       status: 'unlocked',
@@ -152,13 +156,55 @@ describe('sign-in', () => {
     })
   })
 
-  it('a cancelled Face ID prompt can be retried', async () => {
+  it('emails a code with where it went; a wrong code can be retried', async () => {
     const step = await signInPassword(AMA.email, AMA.password)
-    setMockPasskeyPrompt(async () => 'cancel')
-    await expect(step.completeWithPasskey()).rejects.toBeInstanceOf(PasskeyCancelledError)
-    setMockPasskeyPrompt(async () => 'allow')
-    await step.completeWithPasskey()
+    expect(step.sent).toEqual({
+      sentTo: 'am***@thebridge.com',
+      expiresInMinutes: 10,
+      resendAfterSeconds: 30,
+    })
+    const right = await codeFromInbox(AMA.email)
+    const wrong = right === '000000' ? '111111' : '000000'
+    const e = await step.submitCode(wrong).catch((x) => x)
+    expect(e).toMatchObject({ code: 'OTP_INVALID', triesLeft: 4 })
+    await step.submitCode(right)
     expect(sessionStore.get().status).toBe('unlocked')
+  })
+
+  it('five wrong codes lock sign-in and end the half-finished session', async () => {
+    const step = await signInPassword(AMA.email, AMA.password)
+    const right = await codeFromInbox(AMA.email)
+    const wrong = right === '000000' ? '111111' : '000000'
+    for (let i = 0; i < 4; i++)
+      await expect(step.submitCode(wrong)).rejects.toMatchObject({ code: 'OTP_INVALID' })
+    await expect(step.submitCode(wrong)).rejects.toMatchObject({ code: 'ACCOUNT_LOCKED' })
+    await expect(step.submitCode(right)).rejects.toMatchObject({ code: 'NOT_SIGNED_IN' })
+  })
+
+  it('a new code waits 30 seconds, then replaces the old one', async () => {
+    const step = await signInPassword(AMA.email, AMA.password)
+    const first = await codeFromInbox(AMA.email)
+    const e = await step.resend().catch((x) => x)
+    expect(e).toMatchObject({ code: 'OTP_COOLDOWN' })
+    expect(e.retryAfterSeconds).toBeGreaterThan(0)
+
+    advanceSeconds(31)
+    await step.resend()
+    const second = await codeFromInbox(AMA.email)
+    if (first !== second)
+      await expect(step.submitCode(first)).rejects.toMatchObject({ code: 'OTP_INVALID' })
+    await step.submitCode(second)
+    expect(sessionStore.get().status).toBe('unlocked')
+  })
+
+  it('a reload between the password and the code means starting again', async () => {
+    await signInPassword(AMA.email, AMA.password)
+    csrf.set(null)
+    await bootstrap()
+    expect(sessionStore.get()).toMatchObject({
+      status: 'signed-out',
+      signedOutReason: 'unfinished-sign-in',
+    })
   })
 
   it('after a reload the session is still there but the vault is locked; signing in again opens it', async () => {
@@ -173,7 +219,7 @@ describe('sign-in', () => {
 })
 
 describe('sign-up', () => {
-  it('email link, master password, Face ID; then the new vault works and survives sign-out', async () => {
+  it('email link, master password, straight in; then the new vault works and survives sign-out', async () => {
     await expect(startSignup('Esi Mensah', 'esi@gmail.com')).rejects.toMatchObject({
       code: 'EMAIL_DOMAIN',
     })
@@ -183,12 +229,9 @@ describe('sign-up', () => {
     expect(info).toMatchObject({ email: 'esi.mensah@thebridge.com', name: 'Esi Mensah' })
 
     await createAccount(token, info, 'Shea-Butter-Lagoon-88')
-    expect(sessionStore.get().status).toBe('enrolling')
-    const device = await finishSignup("Esi's laptop")
-    expect(device.hasRecoveryBackup).toBe(true)
     expect(sessionStore.get()).toMatchObject({
       status: 'unlocked',
-      user: { email: 'esi.mensah@thebridge.com' },
+      user: { email: 'esi.mensah@thebridge.com', role: 'staff' },
     })
 
     await loadVault()
@@ -276,14 +319,12 @@ describe('vault', () => {
   })
 })
 
-describe('Face ID step-up and account', () => {
-  it('changing the password asks for Face ID when the last check is over 5 minutes old', async () => {
+describe('emailed-code step-up and account', () => {
+  it('changing the password asks for a code when the last check is over 5 minutes old', async () => {
     await signIn(AMA.email, AMA.password)
     advanceMinutes(6)
-    const prompts: string[] = []
-    setMockPasskeyPrompt(async (req) => (prompts.push(req.kind), 'allow'))
     const res = await changeMasterPassword(AMA.password, 'Mango-Harmattan-Drum-31')
-    expect(prompts).toEqual(['authenticate'])
+    expect(stepUps).toBe(1)
     expect(res.ok).toBe(true)
 
     await signOut()
@@ -295,10 +336,19 @@ describe('Face ID step-up and account', () => {
     expect(vaultStore.get().items).toHaveLength(SAMPLE_ITEMS.length) // same vault key, everything still readable
   })
 
-  it('never removes the last device', async () => {
+  it('no code is asked for within 5 minutes of signing in', async () => {
     await signIn(AMA.email, AMA.password)
-    const [only] = await listDevices()
-    await expect(removeDevice(only.id)).rejects.toMatchObject({ code: 'LAST_DEVICE' })
+    await changeMasterPassword(AMA.password, 'Mango-Harmattan-Drum-31')
+    expect(stepUps).toBe(0)
+  })
+
+  it('"Not now" abandons the change', async () => {
+    await signIn(AMA.email, AMA.password)
+    advanceMinutes(6)
+    setStepUpHandler(() => Promise.reject(new StepUpCancelledError()))
+    await expect(
+      changeMasterPassword(AMA.password, 'Mango-Harmattan-Drum-31'),
+    ).rejects.toBeInstanceOf(StepUpCancelledError)
   })
 
   it('lists sessions with the current one marked', async () => {
@@ -309,45 +359,7 @@ describe('Face ID step-up and account', () => {
 })
 
 describe('recovery', () => {
-  it('forgot password: Face ID opens the backup; every item survives the new password', async () => {
-    // Several accounts' passkeys on this device: the prompt is an account chooser. Pick Ama.
-    setMockPasskeyPrompt(async (req) =>
-      req.kind === 'authenticate'
-        ? { credentialId: req.credentials.find((c) => c.userName === AMA.email)!.id }
-        : 'allow',
-    )
-    const r = await verifyWithFaceId()
-    expect(r.email).toBe(AMA.email)
-    await r.setNewPassword('Plantain-Sunrise-Kettle-64')
-    expect(sessionStore.get()).toMatchObject({
-      status: 'signed-out',
-      signedOutReason: 'password-changed',
-    })
-    await signIn(AMA.email, 'Plantain-Sunrise-Kettle-64')
-    await loadVault()
-    expect(vaultStore.get().items.every((i) => i.data !== null)).toBe(true)
-    expect(vaultStore.get().items).toHaveLength(SAMPLE_ITEMS.length)
-  })
-
-  it('lost device: emailed link + password, then a new device is registered', async () => {
-    await startDeviceRecovery(AMA.email)
-    const token = await tokenFromInbox(AMA.email, '/recover/device')
-    await expect(verifyDeviceRecovery(token, AMA.email, 'not-my-password-x')).rejects.toMatchObject(
-      { code: 'INVALID_CREDENTIALS' },
-    )
-    await verifyDeviceRecovery(token, AMA.email, AMA.password)
-    expect(sessionStore.get().status).toBe('enrolling')
-    // This is a different device from the lost one: its passkey store starts empty.
-    // (On the same device, the authenticator refuses: "already registered".)
-    mockCredentials.clear()
-    await finishDeviceRecovery('New phone')
-    expect(sessionStore.get().status).toBe('unlocked')
-    expect((await listDevices()).map((d) => d.deviceName)).toEqual(["Ama's laptop", 'New phone'])
-    await loadVault()
-    expect(vaultStore.get().items).toHaveLength(SAMPLE_ITEMS.length)
-  })
-
-  it('lost both: an admin approves; this browser opens the vault key and sets a new password', async () => {
+  it('forgot password: an admin approves; this browser opens the vault key and sets a new password', async () => {
     await startFullRecovery(AMA.email)
     const token = await tokenFromInbox(AMA.email, '/recover/full')
     await submitFullRecovery(token)
@@ -364,12 +376,31 @@ describe('recovery', () => {
     // Back in Ama's browser.
     expect((await checkFullRecovery()).status).toBe('approved')
     await completeFullRecovery('Kenkey-Ocean-Lantern-29')
-    expect(sessionStore.get().status).toBe('enrolling')
-    await finishDeviceRecovery('Replacement laptop')
-    expect(sessionStore.get().status).toBe('unlocked')
-    expect((await listDevices()).map((d) => d.deviceName)).toEqual(['Replacement laptop']) // old devices removed
+    expect(sessionStore.get()).toMatchObject({
+      status: 'signed-out',
+      signedOutReason: 'password-changed',
+    })
+    expect(await pendingFullRecovery()).toBeNull()
+
+    // Then a normal sign-in with the new password and a code: every item survives.
+    await signIn(AMA.email, 'Kenkey-Ocean-Lantern-29')
     await loadVault()
     expect(vaultStore.get().items).toHaveLength(SAMPLE_ITEMS.length)
+    expect(vaultStore.get().items.every((i) => i.data !== null)).toBe(true)
+  })
+
+  it("a rejected request says so, with the admin's reason", async () => {
+    await startFullRecovery(AMA.email)
+    await submitFullRecovery(await tokenFromInbox(AMA.email, '/recover/full'))
+    await signIn(KOFI.email, KOFI.password)
+    const request = (await listRecoveries()).find((r) => r.email === AMA.email)!
+    await rejectRecovery(request.id, 'Could not reach you by phone')
+    await signOut()
+
+    expect(await checkFullRecovery()).toMatchObject({
+      status: 'rejected',
+      reason: 'Could not reach you by phone',
+    })
     expect(await pendingFullRecovery()).toBeNull()
   })
 
