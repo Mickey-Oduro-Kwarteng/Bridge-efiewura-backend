@@ -2,19 +2,19 @@ import { useState } from 'react'
 import { Copy, ShieldAlert, Trash2 } from 'lucide-react'
 import { ApiError } from '@/api/errors'
 import { copyToClipboard } from '@/features/clipboard/copy'
-import { withStepUp } from '@/flows/step-up'
+import { StepUpCancelledError, withStepUp } from '@/flows/step-up'
 import { errorMessage } from '@/lib/error-message'
 import { useSession } from '@/session/hooks'
 import { Button, ConfirmDialog, ErrorState, LoadingState, Notice, toast } from '@/ui'
 import { Row, Section } from '../Section'
 
-/** Runs a pretend sensitive action through the real step-up: the server asks for Face ID once. */
+/** Runs a pretend sensitive action through the real step-up: the server asks for a code once. */
 async function sensitiveDemo() {
   let asked = false
   await withStepUp(async () => {
     if (!asked) {
       asked = true
-      throw new ApiError(403, 'STEP_UP_REQUIRED', 'Confirm with Face ID to continue.')
+      throw new ApiError(403, 'STEP_UP_REQUIRED', 'Confirm with the code we email you to continue.')
     }
   })
 }
@@ -28,7 +28,7 @@ export function FeedbackSection() {
       await sensitiveDemo()
       toast.show('Confirmed. The change would go ahead now.')
     } catch (e) {
-      toast.error(errorMessage(e))
+      if (!(e instanceof StepUpCancelledError)) toast.error(errorMessage(e))
     }
   }
 
@@ -56,7 +56,9 @@ export function FeedbackSection() {
           <ShieldAlert /> Confirm it's you
         </Button>
         {status !== 'unlocked' && (
-          <span className="text-muted text-[12.5px]">Sign in above to try the Face ID check.</span>
+          <span className="text-muted text-[12.5px]">
+            Sign in above to try the emailed-code check.
+          </span>
         )}
       </Row>
       <div className="grid gap-2.5">

@@ -1,11 +1,20 @@
 import { useState } from 'react'
 import { AtSign, Search } from 'lucide-react'
 import { passwordStrength } from '@/lib/master-password'
-import { displayScore, PasswordField, StrengthMeter, TextArea, TextField } from '@/ui'
+import {
+  CodeField,
+  displayScore,
+  PasswordField,
+  StrengthMeter,
+  TextArea,
+  TextField,
+  toast,
+} from '@/ui'
 import { Section } from '../Section'
 
 export function FieldsSection() {
   const [pw, setPw] = useState('')
+  const [code, setCode] = useState('')
   const score = displayScore(passwordStrength(pw), pw.length > 0)
   return (
     <Section
@@ -29,6 +38,19 @@ export function FieldsSection() {
         />
         <StrengthMeter score={score} variant="full" />
         <StrengthMeter score={score} />
+        <CodeField
+          label="Sign-in code"
+          value={code}
+          onChange={setCode}
+          onComplete={(c) => toast.show(`Code ${c} complete`)}
+          hint="Type or paste 6 digits. It submits by itself."
+        />
+        <CodeField
+          label="Sign-in code"
+          value="0429"
+          onChange={() => undefined}
+          error="That code is not right. 3 tries left."
+        />
         <TextField
           label="Work email"
           icon={<AtSign />}
