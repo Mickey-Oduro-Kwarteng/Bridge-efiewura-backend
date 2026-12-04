@@ -1,8 +1,9 @@
 /** The blue tile: a greeting and the vault's numbers. */
 import { useEffect, useState } from 'react'
 import { LogoBars } from '@/brand'
-import { listDevices, suggestDeviceName } from '@/flows/devices'
+import { listSessions } from '@/flows/account'
 import { clockTime, greeting } from '@/lib/time'
+import { describeUserAgent } from '@/lib/user-agent'
 import { useSession } from '@/session/hooks'
 
 function Stat({ value, label }: { value: string | number; label: string }) {
@@ -16,11 +17,11 @@ function Stat({ value, label }: { value: string | number; label: string }) {
 
 export function HeroTile({ count }: { count: number }) {
   const { user, unlockedAt } = useSession()
-  const [devices, setDevices] = useState<number | null>(null)
+  const [sessions, setSessions] = useState<number | null>(null)
   useEffect(() => {
     let live = true
-    listDevices().then(
-      (list) => live && setDevices(list.length),
+    listSessions().then(
+      (list) => live && setSessions(list.length),
       () => undefined, // the number is a nicety; leave "–"
     )
     return () => {
@@ -28,7 +29,7 @@ export function HeroTile({ count }: { count: number }) {
     }
   }, [])
   const first = user?.name.split(/\s+/)[0] ?? ''
-  const browser = suggestDeviceName().split(' on ')[0]
+  const browser = describeUserAgent(navigator.userAgent).browser
 
   return (
     <section className="relative overflow-hidden bg-[linear-gradient(110deg,#020887_0%,#0C19A8_62%,#2337E0_100%)] px-5 py-4 text-white md:px-6 md:py-[22px]">
@@ -44,7 +45,7 @@ export function HeroTile({ count }: { count: number }) {
         </h2>
         <div className="flex flex-wrap gap-6">
           <Stat value={count} label={count === 1 ? 'password' : 'passwords'} />
-          <Stat value={devices ?? '–'} label={devices === 1 ? 'device' : 'devices'} />
+          <Stat value={sessions ?? '–'} label={sessions === 1 ? 'session' : 'sessions'} />
           {unlockedAt && <Stat value={clockTime(unlockedAt)} label={`signed in · ${browser}`} />}
         </div>
       </div>
