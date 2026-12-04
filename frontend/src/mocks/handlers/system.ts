@@ -1,5 +1,4 @@
 import { KDF_DEFAULTS, route, VAULT_QUOTA } from '../kit'
-import { rpIdFor } from './shared'
 
 const STARTED = new Date().toISOString()
 
@@ -18,10 +17,9 @@ export const systemHandlers = [
     details: { db: { status: 'up' } },
   })),
 
-  route('get', '/config', ({ db, origin }) => ({
+  route('get', '/config', ({ db }) => ({
     allowedEmailDomains: db.settings.allowedEmailDomains,
     kdfDefaults: KDF_DEFAULTS,
-    rpId: rpIdFor(origin),
     recoveryPublicKey: db.companyKey?.publicKeyPem ?? null,
     idleTimeoutMinutes: db.settings.idleTimeoutMinutes,
     clipboardClearSeconds: 30,

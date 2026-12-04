@@ -2,33 +2,27 @@
 import { audit, nowIso } from '../db'
 import {
   accountLocked,
-  assertionLooksValid,
-  consumeChallenge,
-  credentialIdOf,
   endAllSessions,
   invalidCredentials,
   MockError,
   notFound,
   route,
+  STEP_UP_MINUTES,
 } from '../kit'
-import { assertNotLocked, recordFailure, resetLockout, sendAlert } from '../services'
-import { authenticationOptions, envelope, passkeyDto, passwordSetup, proof } from './shared'
+import { checkCode, codeFrom, sendCode } from '../otp'
+import { assertNotLocked, recordFailure, sendAlert } from '../services'
+import { envelope, passwordSetup, proof } from './shared'
 
 /** What staff see in "My activity" (US-16). Same labels as the backend. */
 export const ACTIVITY_LABELS: Record<string, string> = {
   'signin.completed': 'Signed in',
   'signin.password_failed': 'Wrong master password',
-  'signin.passkey_failed': 'Face ID check failed',
+  'signin.otp_failed': 'Wrong sign-in code',
   'account.locked': 'Sign-in locked after failed attempts',
-  'recovery.locked': 'Recovery locked after failed attempts',
-  'passkey.registered': 'Device added',
-  'passkey.renamed': 'Device renamed',
-  'passkey.removed': 'Device removed',
   'password.changed': 'Master password changed',
   'signout.everywhere': 'Signed out everywhere',
   'session.ended': 'Session ended',
   'recovery.completed': 'Account recovered',
-  'recovery.device_verified': 'Lost-device recovery used',
   'recovery.full_requested': 'Full recovery requested',
   'recovery.full_approved': 'Full recovery approved by an admin',
   'recovery.full_rejected': 'Full recovery rejected by an admin',
@@ -53,56 +47,21 @@ export const accountHandlers = [
       role: user.role,
       createdAt: user.createdAt,
       lastLoginAt: user.lastLoginAt,
-      devices: db.passkeys
-        .filter((p) => p.userId === user.id)
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-        .map(passkeyDto),
       needsCompanyCopy: !!db.companyKey && !user.wrappedKeyCompany,
     }),
     S,
   ),
 
-  route(
-    'post',
-    '/account/step-up/options',
-    ({ db, origin, user, session }) =>
-      authenticationOptions(db, origin, 'step_up', {
-        passkeys: db.passkeys.filter((p) => p.userId === user.id),
-        userId: user.id,
-        sessionId: session.id,
-      }),
-    S,
-  ),
+  route('post', '/account/step-up/send', (ctx) => sendCode(ctx, 'step_up'), S),
 
   route(
     'post',
     '/account/step-up/verify',
     (ctx) => {
-      const { db, body, user, session } = ctx
-      assertNotLocked(db, 'signin', user, user.email)
-      const challenge = consumeChallenge(db, body.response, 'step_up')
-      const passkey = db.passkeys.find(
-        (p) => p.credentialId === credentialIdOf(body.response) && p.userId === user.id,
-      )
-      if (
-        !challenge ||
-        !passkey ||
-        challenge.sessionId !== session.id ||
-        !assertionLooksValid(body.response)
-      ) {
-        audit(db, 'stepup.failed', { userId: user.id })
-        const lockedUntil = recordFailure(db, 'signin', user, user.email)
-        if (lockedUntil) {
-          db.sessions = db.sessions.filter((s) => s.id !== session.id)
-          throw accountLocked(lockedUntil)
-        }
-        throw new MockError(401, 'PASSKEY_FAILED', 'Face ID check failed. Try again.')
-      }
-      passkey.lastUsedAt = nowIso()
-      resetLockout('signin', user)
-      session.stepUpAt = nowIso()
-      audit(db, 'stepup.completed', { userId: user.id, detail: { device: passkey.deviceName } })
-      return { ok: true, validForMinutes: 5 }
+      checkCode(ctx, 'step_up', codeFrom(ctx.body), 'stepup.failed')
+      ctx.session.stepUpAt = nowIso()
+      audit(ctx.db, 'stepup.completed', { userId: ctx.user.id })
+      return { ok: true, validForMinutes: STEP_UP_MINUTES }
     },
     S,
   ),

@@ -54,7 +54,7 @@ export const adminRecoveryHandlers = [
         kind: 'security_alert',
         to: user.email,
         subject: 'Your Bridge Gatehouse recovery was approved',
-        text: `Hi ${user.name},\n\nAn admin approved your vault recovery. Go back to the same browser where you started it to set a new master password and Face ID. The request expires on ${new Date(request.expiresAt!).toUTCString()}.`,
+        text: `Hi ${user.name},\n\nAn admin approved your vault recovery. Go back to the same browser where you started it to set a new master password. The request expires on ${new Date(request.expiresAt!).toUTCString()}.`,
       })
       return { id: request.id, status: 'approved' }
     },
@@ -69,7 +69,7 @@ export const adminRecoveryHandlers = [
       const reason = typeof ctx.body.reason === 'string' ? ctx.body.reason.slice(0, 300) : null
       Object.assign(request, {
         status: 'rejected',
-        token: null,
+        // The token is kept so the person's browser can see "rejected" and the reason.
         decidedBy: ctx.user.id,
         decidedAt: nowIso(),
         decisionReason: reason,

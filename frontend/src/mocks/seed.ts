@@ -1,6 +1,6 @@
 /**
- * First-run data for the mock backend. Two people can sign in straight away (their passkeys are
- * already on the mock "device"):
+ * First-run data for the mock backend. Two people can sign in straight away (the sign-in code
+ * lands in the mock inbox: `gatehouseMock.code()`, or the "Fill in the code" button in dev builds):
  *
  *   ama.owusu@thebridge.com    Kente-Lantern-Harbour-42    staff
  *   kofi.mensah@thebridge.com  Baobab-Copper-Rainfall-17   admin
@@ -8,14 +8,7 @@
  * Others exist only to fill the admin screens (disabled, locked, waiting for a recovery).
  */
 import { b64, randomBytes } from '@/crypto/encoding'
-import {
-  companyWrap,
-  newRecoveryKeyPair,
-  newVaultKey,
-  passwordSetup,
-  seal,
-} from '@/crypto/gatehouse'
-import { createMockCredential, mockBackupKey, mockCredentials } from '@/passkey/mock'
+import { companyWrap, newRecoveryKeyPair, newVaultKey, passwordSetup } from '@/crypto/gatehouse'
 import { emptyDb, saveDb, uuid, type MockDb, type MUser } from './db'
 import { KDF_DEFAULTS } from './core/constants'
 import { SEED_ACCOUNTS } from './seed-data'
@@ -66,9 +59,8 @@ async function makeCompanyKey() {
 export async function buildSeed(): Promise<MockDb> {
   const db = emptyDb()
   db.companyKey = await makeCompanyKey()
-  mockCredentials.clear()
 
-  // People who can sign in: real password material, a passkey on the mock device, vault items.
+  // People who can sign in: real password material and vault items.
   for (const account of SEED_ACCOUNTS) {
     const vaultKey = newVaultKey()
     const setup = await passwordSetup(account.password, { ...KDF_DEFAULTS }, vaultKey)
@@ -82,19 +74,7 @@ export async function buildSeed(): Promise<MockDb> {
       wrappedKeyCompany: await companyWrap(db.companyKey.publicKeyPem, vaultKey),
     })
     db.users.push(user)
-
-    const cred = createMockCredential({ id: user.id, name: user.email, displayName: user.name })
-    mockCredentials.add(cred)
-    db.passkeys.push({
-      id: uuid(),
-      userId: user.id,
-      credentialId: cred.id,
-      transports: ['internal', 'hybrid'],
-      deviceName: account.role === 'admin' ? "Kofi's laptop" : "Ama's laptop",
-      wrappedKeyPasskey: await seal(await mockBackupKey(cred), vaultKey),
-      createdAt: daysAgo(90),
-      lastUsedAt: daysAgo(1),
-    })
+    const device = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/142.0 Safari/537.36'
 
     await seedVault(db, user, vaultKey)
     db.audit.push(
@@ -102,8 +82,8 @@ export async function buildSeed(): Promise<MockDb> {
         id: uuid(),
         userId: user.id,
         actorId: null,
-        event: 'passkey.registered',
-        detail: { device: db.passkeys.at(-1)!.deviceName },
+        event: 'signup.completed',
+        detail: null,
         ip: '10.0.0.12',
         createdAt: daysAgo(90),
       },
@@ -121,7 +101,7 @@ export async function buildSeed(): Promise<MockDb> {
         userId: user.id,
         actorId: null,
         event: 'signin.completed',
-        detail: { device: db.passkeys.at(-1)!.deviceName },
+        detail: { device },
         ip: '10.0.0.12',
         createdAt: daysAgo(1),
       },
@@ -147,16 +127,6 @@ export async function buildSeed(): Promise<MockDb> {
   for (const u of extra) {
     u.wrappedKeyCompany = await companyWrap(db.companyKey.publicKeyPem, newVaultKey())
     db.users.push(u)
-    db.passkeys.push({
-      id: uuid(),
-      userId: u.id,
-      credentialId: b64.encode(randomBytes(16)),
-      transports: ['internal'],
-      deviceName: `${u.name.split(' ')[0]}'s phone`,
-      wrappedKeyPasskey: 'v1.placeholder.placeholder',
-      createdAt: daysAgo(80),
-      lastUsedAt: u.lastLoginAt,
-    })
   }
   const kofi = db.users.find((u) => u.role === 'admin')!
   db.audit.push(
@@ -180,7 +150,7 @@ export async function buildSeed(): Promise<MockDb> {
     },
   )
 
-  // Abena lost her password and every device: a full recovery is waiting for an admin.
+  // Abena forgot her master password: a full recovery is waiting for an admin.
   const oneOff = await newRecoveryKeyPair()
   db.recoveries.push({
     id: uuid(),

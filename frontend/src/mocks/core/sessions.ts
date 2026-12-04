@@ -1,12 +1,7 @@
 /** Sessions in the mock database, with the backend's expiry and idle rules. */
 import type { SessionStage } from '@/api/types'
 import { isPast, minutesFromNow, nowIso, type MockDb, type MSession, type MUser } from '../db'
-import {
-  EMAIL_LINK_MINUTES,
-  FULL_SESSION_HOURS,
-  MOCK_IP,
-  PARTIAL_SESSION_MINUTES,
-} from './constants'
+import { FULL_SESSION_HOURS, MOCK_IP, PARTIAL_SESSION_MINUTES } from './constants'
 import type { Ctx } from './context'
 import { randomToken } from './random'
 
@@ -44,12 +39,7 @@ export function startSession(
     createdAt: nowIso(),
     lastSeenAt: nowIso(),
     stepUpAt: opts.stepUp ? nowIso() : null,
-    expiresAt:
-      stage === 'full'
-        ? minutesFromNow(FULL_SESSION_HOURS * 60)
-        : stage === 'enrol'
-          ? minutesFromNow(EMAIL_LINK_MINUTES)
-          : minutesFromNow(PARTIAL_SESSION_MINUTES),
+    expiresAt: minutesFromNow(stage === 'full' ? FULL_SESSION_HOURS * 60 : PARTIAL_SESSION_MINUTES),
   }
   ctx.db.sessions.push(session)
   ctx.setCookie(token)

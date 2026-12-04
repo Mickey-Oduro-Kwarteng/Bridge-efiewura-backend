@@ -1,22 +1,20 @@
-/** Mirrors the backend's AuthController: two-step sign-in (password, then passkey). */
+/** Mirrors the backend's AuthController: two-step sign-in (password, then the emailed code). */
 import { audit, nowIso } from '../db'
 import {
-  accountLocked,
-  assertionLooksValid,
-  consumeChallenge,
-  credentialIdOf,
   endAllSessions,
   invalidCredentials,
   KDF_DEFAULTS,
-  MockError,
   normaliseEmail,
   replaceSession,
   route,
   startSession,
   str,
 } from '../kit'
-import { assertNotLocked, failWith, recordFailure, resetLockout } from '../services'
-import { authenticationOptions, fakeSalt, proof, userBrief, vaultUnlock } from './shared'
+import { checkCode, codeFrom, sendCode } from '../otp'
+import { assertNotLocked, failWith } from '../services'
+import { fakeSalt, proof, userBrief, vaultUnlock } from './shared'
+
+const PARTIAL = { session: ['partial' as const] }
 
 export const authHandlers = [
   route('post', '/auth/prelogin', async ({ db, body }) => {
@@ -40,55 +38,28 @@ export const authHandlers = [
     }
     const session = startSession(ctx, user.id, 'partial')
     audit(db, 'signin.password_ok', { userId: user.id })
-    return { next: 'passkey', csrfToken: session.csrfToken }
+    const sent = sendCode({ ...ctx, user, session }, 'signin')
+    return { next: 'code', csrfToken: session.csrfToken, ...sent }
   }),
 
-  route(
-    'post',
-    '/auth/passkey/options',
-    ({ db, origin, user, session }) =>
-      authenticationOptions(db, origin, 'signin', {
-        passkeys: db.passkeys.filter((p) => p.userId === user.id),
-        userId: user.id,
-        sessionId: session.id,
-      }),
-    { session: ['partial'] },
-  ),
+  route('post', '/auth/code/resend', (ctx) => sendCode(ctx, 'signin'), PARTIAL),
 
   route(
     'post',
-    '/auth/passkey',
+    '/auth/code',
     (ctx) => {
-      const { db, body, user, session } = ctx
-      assertNotLocked(db, 'signin', user, user.email)
-      const challenge = consumeChallenge(db, body.response, 'signin')
-      const credentialId = credentialIdOf(body.response)
-      const passkey = db.passkeys.find(
-        (p) => p.credentialId === credentialId && p.userId === user.id,
-      )
-      const valid =
-        challenge &&
-        passkey &&
-        challenge.sessionId === session.id &&
-        assertionLooksValid(body.response)
-      if (!valid || !passkey) {
-        audit(db, 'signin.passkey_failed', { userId: user.id })
-        const lockedUntil = recordFailure(db, 'signin', user, user.email)
-        if (lockedUntil) {
-          db.sessions = db.sessions.filter((s) => s.id !== session.id)
-          ctx.setCookie(null)
-          throw accountLocked(lockedUntil)
-        }
-        throw new MockError(401, 'PASSKEY_FAILED', 'Face ID check failed. Try again.')
-      }
-      passkey.lastUsedAt = nowIso()
-      resetLockout('signin', user)
+      const { db, user } = ctx
+      checkCode(ctx, 'signin', codeFrom(ctx.body), 'signin.otp_failed')
       user.lastLoginAt = nowIso()
+      // Counts as a fresh step-up for 5 minutes.
       const full = replaceSession(ctx, 'full', { stepUp: true })
-      audit(db, 'signin.completed', { userId: user.id, detail: { device: passkey.deviceName } })
+      audit(db, 'signin.completed', {
+        userId: user.id,
+        detail: { device: ctx.userAgent.slice(0, 120) },
+      })
       return { csrfToken: full.csrfToken, user: userBrief(user), vault: vaultUnlock(user) }
     },
-    { session: ['partial'] },
+    PARTIAL,
   ),
 
   route(
@@ -100,7 +71,7 @@ export const authHandlers = [
       expiresAt: session.expiresAt,
       user: userBrief(user),
     }),
-    { session: ['partial', 'enrol', 'full'] },
+    { session: ['partial', 'full'] },
   ),
 
   route(
@@ -112,7 +83,7 @@ export const authHandlers = [
       audit(ctx.db, 'signout', { userId: ctx.user.id })
       return undefined
     },
-    { session: ['partial', 'enrol', 'full'], status: 204 },
+    { session: ['partial', 'full'], status: 204 },
   ),
 
   route(

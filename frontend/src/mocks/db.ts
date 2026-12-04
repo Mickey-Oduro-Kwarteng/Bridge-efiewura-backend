@@ -3,13 +3,14 @@
  * and is shared between tabs (like the real server). Reset it with `gatehouseMock.reset()`
  * in the browser console.
  *
- * Shapes follow the backend's entities (src/entities/index.ts in the backend repo).
+ * Shapes follow the backend's models (src/models/ in the backend repo).
  */
 import type { KdfParams, Role, SessionStage } from '@/api/types'
 import { localStore } from '@/lib/local-store'
 
 export const DB_KEY = 'gh-mock:db'
-export const DB_VERSION = 1
+/** Bump when the shapes change: an older saved database is thrown away and reseeded. */
+export const DB_VERSION = 2
 
 export type MUser = {
   id: string
@@ -31,17 +32,6 @@ export type MUser = {
   vaultRevision: number
   createdAt: string
   lastLoginAt: string | null
-}
-
-export type MPasskey = {
-  id: string
-  userId: string
-  credentialId: string
-  transports: string[]
-  deviceName: string
-  wrappedKeyPasskey: string
-  createdAt: string
-  lastUsedAt: string | null
 }
 
 export type MSession = {
@@ -75,23 +65,28 @@ export type MEmailToken = {
   userId: string | null
   email: string | null
   name: string | null
-  purpose: 'signup' | 'device_recovery' | 'full_recovery' | 'not_me'
+  purpose: 'signup' | 'full_recovery' | 'not_me'
   expiresAt: string
   used: boolean
 }
 
-export type MChallenge = {
-  challenge: string
-  userId: string | null
-  sessionId: string | null
-  purpose: 'register' | 'signin' | 'recovery' | 'step_up'
+/** An emailed 6-digit code. The real server keeps only an HMAC; the mock keeps the code. */
+export type MOtp = {
+  id: string
+  userId: string
+  sessionId: string
+  purpose: 'signin' | 'step_up'
+  code: string
+  attempts: number
+  usedAt: string | null
   expiresAt: string
+  createdAt: string
 }
 
 export type MRecovery = {
   id: string
   userId: string
-  type: 'passkey' | 'device' | 'full'
+  type: 'full'
   status: 'started' | 'pending_approval' | 'approved' | 'rejected' | 'completed' | 'expired'
   token: string | null
   expiresAt: string | null
@@ -129,11 +124,10 @@ export type MockDb = {
   /** The session token in the "cookie" of this browser. */
   cookie: string | null
   users: MUser[]
-  passkeys: MPasskey[]
   sessions: MSession[]
   items: MItem[]
   emailTokens: MEmailToken[]
-  challenges: MChallenge[]
+  otpCodes: MOtp[]
   recoveries: MRecovery[]
   audit: MAudit[]
   mails: MMail[]
@@ -148,11 +142,10 @@ export const emptyDb = (): MockDb => ({
   version: DB_VERSION,
   cookie: null,
   users: [],
-  passkeys: [],
   sessions: [],
   items: [],
   emailTokens: [],
-  challenges: [],
+  otpCodes: [],
   recoveries: [],
   audit: [],
   mails: [],

@@ -1,8 +1,7 @@
 import { accountHandlers } from './account'
 import { adminHandlers } from './admin'
 import { authHandlers } from './auth'
-import { passkeyHandlers } from './passkeys'
-import { recoveryHandlers } from './recovery'
+import { fullRecoveryHandlers } from './recovery-full'
 import { securityHandlers } from './security'
 import { signupHandlers } from './signup'
 import { systemHandlers } from './system'
@@ -13,10 +12,9 @@ export const handlers = [
   ...systemHandlers,
   ...signupHandlers,
   ...authHandlers,
-  ...passkeyHandlers,
   ...vaultHandlers,
   ...accountHandlers,
-  ...recoveryHandlers,
+  ...fullRecoveryHandlers,
   ...securityHandlers,
   ...adminHandlers,
 ]

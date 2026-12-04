@@ -1,4 +1,4 @@
-/** Mirrors FullRecoveryController: lost the password and every device; an admin approves (US-24). */
+/** Mirrors FullRecoveryController: forgot the master password; an admin approves (US-24). */
 import { audit, isPast, minutesFromNow, nowIso, randomToken, sendMail, uuid } from '../db'
 import {
   EMAIL_LINK_MINUTES,
@@ -8,7 +8,6 @@ import {
   MockError,
   normaliseEmail,
   route,
-  startSession,
   str,
 } from '../kit'
 import { sendAlert } from '../services'
@@ -17,7 +16,6 @@ import { inCooldown } from './signup'
 import { clearLocks, validRecipientKey } from './recovery-shared'
 
 export const fullRecoveryHandlers = [
-  // ---------- lost both: an admin approves ----------
   route(
     'post',
     '/recovery/full/start',
@@ -167,18 +165,15 @@ export const fullRecoveryHandlers = [
       wrappedKeyPw: setup.wrappedKeyPw,
     })
     clearLocks(user)
-    // The old devices were lost: remove them.
-    db.passkeys = db.passkeys.filter((p) => p.userId !== user.id)
     const ended = endAllSessions(db, user.id)
-    const session = startSession(ctx, user.id, 'enrol')
     audit(db, 'recovery.completed', {
       userId: user.id,
       detail: { type: 'full', sessionsEnded: ended },
     })
     sendAlert(db, ctx.origin, user, 'recovery_completed', {
       extra:
-        'Your vault was recovered with the company recovery key. Your old devices were removed.',
+        'Your vault was recovered with the company recovery key. All sessions were signed out.',
     })
-    return { next: 'register_passkey', csrfToken: session.csrfToken }
+    return { ok: true, next: 'sign_in' }
   }),
 ]

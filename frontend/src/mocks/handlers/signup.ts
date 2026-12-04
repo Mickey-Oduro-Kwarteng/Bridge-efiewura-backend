@@ -9,7 +9,7 @@ import {
   startSession,
   str,
 } from '../kit'
-import { envelope, passwordSetup } from './shared'
+import { envelope, passwordSetup, userBrief } from './shared'
 
 const SAME_RESPONSE = {
   message: "If this email can be used, we've sent a confirmation link. It expires in 15 minutes.",
@@ -118,9 +118,8 @@ export const signupHandlers = [
           'This account is already set up. Sign in instead.',
         )
       if (existing) {
-        // A sign-up that never finished Face ID set-up is replaced.
+        // A sign-up left unfinished before emailed codes replaced Face ID is replaced.
         db.users = db.users.filter((u) => u.id !== existing.id)
-        db.passkeys = db.passkeys.filter((p) => p.userId !== existing.id)
         db.sessions = db.sessions.filter((s) => s.userId !== existing.id)
       }
       const user = {
@@ -134,23 +133,20 @@ export const signupHandlers = [
         wrappedKeyPw: setup.wrappedKeyPw,
         wrappedKeyCompany,
         active: true,
-        enrolled: false,
+        enrolled: true,
         failedAttempts: 0,
         lockedUntil: null,
         recoveryFailedAttempts: 0,
         recoveryLockedUntil: null,
         vaultRevision: 0,
         createdAt: new Date().toISOString(),
-        lastLoginAt: null,
+        lastLoginAt: new Date().toISOString(),
       }
       db.users.push(user)
-      const session = startSession(ctx, user.id, 'enrol')
+      // The confirm link was just used: counts as a fresh check for 5 minutes.
+      const session = startSession(ctx, user.id, 'full', { stepUp: true })
       audit(db, 'signup.completed', { userId: user.id })
-      return {
-        next: 'register_passkey',
-        csrfToken: session.csrfToken,
-        user: { id: user.id, email: user.email, name: user.name },
-      }
+      return { csrfToken: session.csrfToken, user: userBrief(user) }
     },
     { status: 201 },
   ),

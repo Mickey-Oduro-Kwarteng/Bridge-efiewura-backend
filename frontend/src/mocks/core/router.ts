@@ -31,7 +31,11 @@ function guard(db: MockDb, method: string, headers: Headers, opts: RouteOptions)
   if (opts.stepUp) {
     const at = resolved.session.stepUpAt ? new Date(resolved.session.stepUpAt).getTime() : 0
     if (Date.now() - at > STEP_UP_MINUTES * 60_000) {
-      throw new MockError(403, 'STEP_UP_REQUIRED', 'Confirm with Face ID to continue.')
+      throw new MockError(
+        403,
+        'STEP_UP_REQUIRED',
+        'Confirm with the code we email you to continue.',
+      )
     }
   }
   // Like SessionsService.touch: keep the session alive.

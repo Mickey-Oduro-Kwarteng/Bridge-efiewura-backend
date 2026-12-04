@@ -22,7 +22,7 @@ const fields = (kind: Kind) =>
     ? ({ count: 'failedAttempts', until: 'lockedUntil' } as const)
     : ({ count: 'recoveryFailedAttempts', until: 'recoveryLockedUntil' } as const)
 
-/** Call before checking a password or passkey. Throws ACCOUNT_LOCKED while locked. */
+/** Call before checking a password or code. Throws ACCOUNT_LOCKED while locked. */
 export function assertNotLocked(db: MockDb, kind: Kind, user: MUser | null, email: string) {
   if (!user) {
     const p = db.phantomLockouts[`${kind}:${email}`]
@@ -89,12 +89,9 @@ export function resetLockout(kind: Kind, user: MUser) {
 
 // ---------- security alerts (SR-13) with a "This wasn't me" link ----------
 
-export type AlertKind =
-  'new_device' | 'device_removed' | 'password_changed' | 'recovery_completed' | 'recovery_requested'
+export type AlertKind = 'password_changed' | 'recovery_completed' | 'recovery_requested'
 
 const SUBJECTS: Record<AlertKind, string> = {
-  new_device: 'A new device was added to your Bridge Gatehouse account',
-  device_removed: 'A device was removed from your Bridge Gatehouse account',
   password_changed: 'Your Bridge Gatehouse master password was changed',
   recovery_completed: 'Your Bridge Gatehouse account was recovered',
   recovery_requested: 'A recovery of your Bridge Gatehouse account was requested',
@@ -102,13 +99,8 @@ const SUBJECTS: Record<AlertKind, string> = {
 
 export const IT_EMAIL = 'it@thebridge.com'
 
-export function sendAlert(
-  db: MockDb,
-  origin: string,
-  user: MUser,
-  kind: AlertKind,
-  ctx: { device?: string; extra?: string } = {},
-) {
+/** A one-time "This wasn't me" link, valid 7 days. Also used in the code emails. */
+export function notMeLink(db: MockDb, origin: string, user: MUser): string {
   const token = randomToken()
   db.emailTokens.push({
     token,
@@ -119,18 +111,27 @@ export function sendAlert(
     expiresAt: minutesFromNow(7 * 24 * 60),
     used: false,
   })
+  return `${origin}/security/not-me?token=${token}`
+}
+
+export function sendAlert(
+  db: MockDb,
+  origin: string,
+  user: MUser,
+  kind: AlertKind,
+  ctx: { extra?: string } = {},
+) {
   const lines = [
     `Hi ${user.name},`,
     '',
     `${SUBJECTS[kind]}.`,
     `When: ${new Date().toUTCString()}`,
     'From IP: 127.0.0.1',
-    ...(ctx.device ? [`Device: ${ctx.device}`] : []),
     ...(ctx.extra ? ['', ctx.extra] : []),
     '',
     'If this was you, you can ignore this email.',
     `If this wasn't you, press "This wasn't me" straight away. It signs you out everywhere and tells IT:`,
-    `${origin}/security/not-me?token=${token}`,
+    notMeLink(db, origin, user),
     '(The link works once and expires in 7 days.)',
   ]
   sendMail(db, {
