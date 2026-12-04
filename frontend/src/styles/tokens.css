@@ -78,23 +78,12 @@
   --ease-slow: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
 
-  --animate-scan: scan 2.4s infinite;
   --animate-drift: drift 22s var(--ease-slow) infinite alternate;
   --animate-drift-flip: drift-flip 26s var(--ease-slow) infinite alternate;
   --animate-drop: drop 0.45s var(--ease-soft);
   --animate-rise: rise 0.45s var(--ease-soft);
   --animate-fade: fade 0.3s ease;
 
-  @keyframes scan {
-    0% {
-      transform: scale(0.65);
-      opacity: 0.8;
-    }
-    100% {
-      transform: scale(1.18);
-      opacity: 0;
-    }
-  }
   @keyframes drift {
     to {
       transform: translate(30px, -24px);
