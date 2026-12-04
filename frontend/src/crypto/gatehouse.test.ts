@@ -7,7 +7,6 @@ import {
   constants,
   createCipheriv,
   createDecipheriv,
-  createHash,
   generateKeyPairSync,
   hkdfSync,
   privateDecrypt,
@@ -26,10 +25,8 @@ import {
   open,
   openRewrappedKey,
   openText,
-  passkeyWrapKey,
   passwordMaterial,
   passwordSetup,
-  prfSalt,
   seal,
 } from './gatehouse'
 import { decryptItem, encryptItem, matchesSearch } from './vault-item'
@@ -66,7 +63,7 @@ describe('encoding', () => {
 describe('key derivation', () => {
   it('HKDF matches node:crypto for the Gatehouse labels', async () => {
     const key = nodeRandomBytes(32)
-    for (const info of ['gatehouse-auth', 'gatehouse-wrap', 'gatehouse-passkey-wrap']) {
+    for (const info of ['gatehouse-auth', 'gatehouse-wrap']) {
       expect(await hkdf(key, info)).toEqual(nodeHkdf(key, info))
     }
   })
@@ -167,19 +164,6 @@ describe('RSA-OAEP (company copy and full recovery)', () => {
     ).toString('base64')
     expect(await openRewrappedKey(pair.privateKey, rewrapped)).toEqual(vaultKey)
     expect(pair.privateKey.extractable).toBe(false)
-  })
-})
-
-describe('passkey backup', () => {
-  it('PRF salt is SHA-256("gatehouse-prf-v1")', async () => {
-    expect(Buffer.from(await prfSalt())).toEqual(
-      createHash('sha256').update('gatehouse-prf-v1').digest(),
-    )
-  })
-
-  it('backup key is HKDF(prf output, "gatehouse-passkey-wrap")', async () => {
-    const prf = nodeRandomBytes(32)
-    expect(await passkeyWrapKey(prf)).toEqual(nodeHkdf(prf, 'gatehouse-passkey-wrap'))
   })
 })
 

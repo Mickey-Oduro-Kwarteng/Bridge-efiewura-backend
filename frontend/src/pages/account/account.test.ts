@@ -31,6 +31,7 @@ describe('activity icons', () => {
     expect(activityIcon('signin.password_failed').bad).toBe(true)
     expect(activityIcon('security.not_me').bad).toBe(true)
     expect(activityIcon('signin.completed').bad).toBe(false)
-    expect(activityIcon('passkey.registered').bad).toBe(false)
+    expect(activityIcon('signin.otp_failed').bad).toBe(true)
+    expect(activityIcon('stepup.completed').bad).toBe(false)
   })
 })

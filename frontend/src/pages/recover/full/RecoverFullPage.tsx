@@ -1,9 +1,9 @@
 /**
- * /recover/full: lost the master password and every device. An admin approves.
+ * /recover and /recover/full: forgot the master password. An admin approves.
  *  - no link, nothing pending: ask for the email (a link is sent);
  *  - from the link (?token=): this browser makes a one-off key and files the request;
  *  - pending (survives reloads: the key is kept in this browser): check every 30 seconds;
- *  - approved: new master password, then Face ID set-up on this device.
+ *  - approved: new master password, then sign in with it (password + emailed code).
  */
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
@@ -20,7 +20,7 @@ import { errorMessage } from '@/lib/error-message'
 import { useAction } from '@/lib/use-action'
 import { paths } from '@/router/paths'
 import { Button, LoadingState } from '@/ui'
-import { EmailLinkStart } from '../EmailLinkStart'
+import { RecoveryStart } from './RecoveryStart'
 import { Approved, Over, Waiting } from './FullRecoveryViews'
 import { RecoveryStepper, type StepState } from './RecoveryStepper'
 
@@ -94,14 +94,14 @@ export default function RecoverFullPage() {
 
   const complete = useAction(async (password: string) => {
     await completeFullRecovery(password)
-    navigate(paths.setupDevice, { replace: true })
+    navigate(paths.signIn, { replace: true })
   })
   const startAgain = async () => {
     await abandonFullRecovery()
     setView({ kind: 'start' })
   }
 
-  if (view.kind === 'start') return <EmailLinkStart mode="full" />
+  if (view.kind === 'start') return <RecoveryStart />
   if (view.kind === 'loading') return <LoadingState label="Checking your request…" />
   if (view.kind === 'failed') {
     return (
@@ -127,7 +127,7 @@ export default function RecoverFullPage() {
   return (
     <AuthPanel>
       <p className="text-muted -mt-1 mb-3 text-xs font-semibold tracking-[0.08em] uppercase">
-        Full recovery
+        Forgot password
       </p>
       <RecoveryStepper states={STEPS[c.status] ?? ['done', 'done', 'done', 'todo']} />
       {c.status === 'pending_approval' && (
@@ -145,16 +145,14 @@ export default function RecoverFullPage() {
         <Over
           title="Your request wasn't approved"
           reason={c.reason}
-          text="An admin turned it down."
+          text="An admin turned it down. Contact IT if you need help, or start a new request."
           action={again}
         />
       )}
       {c.status === 'expired' && (
-        // The backend wipes a request's token when an admin rejects it, so "rejected" reads as
-        // expired here; the reason only arrives by email. Say both possibilities.
         <Over
           title="This request has ended"
-          text="It was turned down by an admin, or it ran out of time (requests last 48 hours). If it was turned down, the email we sent you says why. You can start a new one."
+          text="It ran out of time (requests last 48 hours), or a newer request replaced it. You can start a new one."
           action={again}
         />
       )}

@@ -1,6 +1,6 @@
 /**
  * Approve / Reject for one full recovery. Rejecting asks for a reason (it goes into the email the
- * person gets). Both need a fresh Face ID check; nobody can decide their own (SELF_APPROVAL).
+ * person gets). Both need a fresh emailed-code check; nobody can decide their own (SELF_APPROVAL).
  */
 import { useState } from 'react'
 import { Check, X } from 'lucide-react'
@@ -30,7 +30,7 @@ export function RecoveryDecision({ recovery, onBlue, onDecided, className }: Pro
       kind === 'approve'
         ? await act(
             () => approveRecovery(recovery.id),
-            `Approved. ${first} can finish on their new device.`,
+            `Approved. ${first} can now set a new master password.`,
           )
         : await act(
             () => rejectRecovery(recovery.id, reason.trim() || undefined),

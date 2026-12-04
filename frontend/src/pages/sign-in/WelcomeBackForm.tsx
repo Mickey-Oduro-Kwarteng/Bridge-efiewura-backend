@@ -1,12 +1,12 @@
 /**
  * "Welcome back, Ama": the vault is locked (page reload, "Lock", idle or remote sign-out) and we
- * still know who it was, so only the master password is asked for. Then Face ID, as usual.
+ * still know who it was, so only the master password is asked for. Then the emailed code, as usual.
  */
 import { useState, type FormEvent } from 'react'
 import { ArrowRight, Clock } from 'lucide-react'
 import { Link } from 'react-router'
 import type { UserBrief } from '@/api/types'
-import { signInPassword, type PasswordStep } from '@/flows/sign-in'
+import { signInPassword, type CodeStep } from '@/flows/sign-in'
 import { AuthPanel } from '@/layouts'
 import { useAction } from '@/lib/use-action'
 import { paths } from '@/router/paths'
@@ -17,7 +17,7 @@ import { reasonText, signInError, type SignInReason } from './messages'
 type Props = {
   user: UserBrief
   reason: SignInReason
-  onPassword(step: PasswordStep): void
+  onPassword(step: CodeStep): void
   /** "Not you?": forget them and show the full form. */
   onNotYou(): void
 }

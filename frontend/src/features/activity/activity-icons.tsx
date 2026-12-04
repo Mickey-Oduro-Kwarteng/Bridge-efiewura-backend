@@ -6,9 +6,8 @@ import {
   LifeBuoy,
   LogIn,
   LogOut,
-  ScanFace,
+  MailCheck,
   ShieldAlert,
-  Smartphone,
   UserCog,
   X,
   type LucideIcon,
@@ -21,8 +20,7 @@ export function activityIcon(event: string): { Icon: LucideIcon; bad: boolean } 
   if (/locked/.test(event)) return { Icon: Lock, bad }
   if (event.startsWith('signin')) return { Icon: LogIn, bad }
   if (event.startsWith('signout') || event === 'session.ended') return { Icon: LogOut, bad }
-  if (event.startsWith('stepup')) return { Icon: ScanFace, bad }
-  if (event.startsWith('passkey')) return { Icon: Smartphone, bad }
+  if (event.startsWith('stepup')) return { Icon: MailCheck, bad }
   if (event.startsWith('password')) return { Icon: KeyRound, bad }
   if (event.startsWith('recovery')) return { Icon: LifeBuoy, bad }
   if (event.startsWith('admin')) return { Icon: UserCog, bad }

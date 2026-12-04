@@ -7,7 +7,7 @@ type Props = {
   onClose?: () => void
   title: ReactNode
   description?: ReactNode
-  /** Above the title: a ScanBadge, a BigIcon… */
+  /** Above the title: a BigIcon… */
   media?: ReactNode
   /** Buttons, stacked full width. */
   actions?: ReactNode

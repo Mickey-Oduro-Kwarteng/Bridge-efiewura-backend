@@ -1,10 +1,11 @@
 /**
  * MOCK API ONLY: one-click sign-in with the seeded accounts, through the real flow (password,
- * then Face ID). Lets the app shell be reviewed before the sign-in page exists (phase 2).
+ * then the emailed code, read from the mock inbox).
  */
 import { useState } from 'react'
 import { ArrowRight, Lock, LogIn } from 'lucide-react'
 import { Link } from 'react-router'
+import { api } from '@/api/endpoints'
 import { env } from '@/config/env'
 import { signInPassword } from '@/flows/sign-in'
 import { errorMessage } from '@/lib/error-message'
@@ -39,7 +40,13 @@ export function DevSignIn() {
     setError(null)
     try {
       const step = await signInPassword(email, password)
-      await step.completeWithPasskey() // the simulated Face ID sheet appears
+      const mails = await api.system.devInbox() // newest first
+      const code = mails
+        .filter((m) => m.to === email)
+        .map((m) => m.text.match(/^\s+(\d{6})\s*$/m)?.[1])
+        .find(Boolean)
+      if (!code) throw new Error('No code in the mock inbox.')
+      await step.submitCode(code)
     } catch (e) {
       setError(errorMessage(e))
     } finally {
@@ -50,7 +57,7 @@ export function DevSignIn() {
   return (
     <Section
       title="Try the app shell"
-      note="Mock API only. Signs in through the real flow (password, then the simulated Face ID sheet)."
+      note="Mock API only. Signs in through the real flow (password, then the code from the mock inbox)."
     >
       {status === 'unlocked' && user ? (
         <Row>

@@ -4,6 +4,7 @@ import type { ActivityRow } from '@/api/types'
 import { myActivity } from '@/flows/account'
 import { SettingsLine, SettingsRow } from '@/layouts/app/SettingsRow'
 import { relativeTime } from '@/lib/time'
+import { describeUserAgent } from '@/lib/user-agent'
 import { Button, ErrorState, Spinner } from '@/ui'
 import { activityIcon } from '@/features/activity/activity-icons'
 
@@ -48,7 +49,7 @@ export function ActivitySection() {
       {rows.map((r, i) => {
         const { Icon, bad } = activityIcon(r.event)
         const detail = [
-          r.device as string | null,
+          r.device ? describeUserAgent(r.device as string).label : null,
           r.ip as string | null,
           r.byAdmin ? 'by an admin' : null,
         ]

@@ -7,9 +7,3 @@ export type { Ctx } from './core/context'
 export { route, setMockLatency } from './core/router'
 export { endAllSessions, replaceSession, resolveSession, startSession } from './core/sessions'
 export { maskEmail, normaliseEmail, str } from './core/validate'
-export {
-  assertionLooksValid,
-  consumeChallenge,
-  credentialIdOf,
-  storeChallenge,
-} from './core/webauthn'

@@ -3,12 +3,12 @@
  * by the handlers; everything else goes to the network as usual.
  *
  * In the browser console:
- *   gatehouseMock.reset()     wipe and re-seed the mock data (and the mock passkeys)
- *   gatehouseMock.inbox()     the last emails, with their links
+ *   gatehouseMock.reset()     wipe and re-seed the mock data
+ *   gatehouseMock.inbox()     the last emails, with their links and codes
+ *   gatehouseMock.code()      the newest emailed code
  *   gatehouseMock.accounts    seeded sign-ins
  */
 import { setupWorker } from 'msw/browser'
-import { mockCredentials } from '@/passkey/mock'
 import { DB_KEY, loadDb } from './db'
 import { handlers } from './handlers'
 import { localStore } from '@/lib/local-store'
@@ -28,7 +28,6 @@ export async function startMockApi() {
     accounts: SEED_ACCOUNTS,
     async reset() {
       localStore.remove(DB_KEY)
-      mockCredentials.clear()
       await ensureSeeded(null)
       location.reload()
     },
@@ -39,14 +38,19 @@ export async function startMockApi() {
           to: m.to,
           subject: m.subject,
           link: m.text.match(/https?:\/\/\S+token=\S+/)?.[0] ?? '',
+          code: m.text.match(/^\s+(\d{6})$/m)?.[1] ?? '',
         })),
       )
       return mails
+    },
+    code() {
+      const mails = [...(loadDb()?.mails ?? [])].reverse()
+      return mails.map((m) => m.text.match(/^\s+(\d{6})$/m)?.[1]).find(Boolean) ?? null
     },
     db: () => loadDb(),
   }
   ;(window as unknown as { gatehouseMock: typeof tools }).gatehouseMock = tools
   console.info(
-    '[mock api] On. Try gatehouseMock.accounts, gatehouseMock.inbox(), gatehouseMock.reset()',
+    '[mock api] On. Try gatehouseMock.accounts, gatehouseMock.code(), gatehouseMock.inbox(), gatehouseMock.reset()',
   )
 }

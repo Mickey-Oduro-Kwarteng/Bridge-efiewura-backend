@@ -6,7 +6,7 @@ import { Avatar, Chip } from '@/ui'
 const monthYear = (iso: string) =>
   new Date(iso).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
 
-/** Who you are, and whether an admin could recover the vault if you lost everything. */
+/** Who you are, and whether an admin could recover the vault if you forgot your password. */
 export function ProfileSection({ account }: { account: Account }) {
   return (
     <SettingsRow title="Profile" description="From your TheBridge account.">
@@ -26,7 +26,7 @@ export function ProfileSection({ account }: { account: Account }) {
             </Chip>
           </span>
         ) : (
-          <span title="If you lose your password and every device, an admin can recover your vault.">
+          <span title="If you forget your master password, an admin can recover your vault.">
             <Chip tone="ok" icon={<ShieldCheck />}>
               Recovery ready
             </Chip>

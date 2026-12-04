@@ -1,5 +1,5 @@
 /** A brand-new vault (right after sign-up): one clear action, and three things worth knowing. */
-import { Copy, Plus, ScanFace, ShieldCheck, Vault, WandSparkles } from 'lucide-react'
+import { Copy, LifeBuoy, Plus, ShieldCheck, Vault, WandSparkles } from 'lucide-react'
 import { Link } from 'react-router'
 import { paths } from '@/router/paths'
 import { useSession } from '@/session/hooks'
@@ -17,9 +17,9 @@ const tips = (seconds: number) => [
     text: 'We flag passwords that are easy to guess or used twice.',
   },
   {
-    icon: ScanFace,
+    icon: LifeBuoy,
     title: 'Forgot your password?',
-    text: 'Face ID on this device can reset it, without losing anything.',
+    text: 'An admin can let you back in, without losing anything.',
   },
 ]
 

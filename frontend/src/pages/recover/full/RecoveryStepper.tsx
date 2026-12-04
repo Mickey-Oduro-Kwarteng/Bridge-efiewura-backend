@@ -1,9 +1,9 @@
 import { cn } from '@/lib/cn'
 
 export type StepState = 'done' | 'now' | 'fail' | 'todo'
-const LABELS = ['Request sent', 'Admin check', 'New password', 'Face ID']
+const LABELS = ['Request sent', 'Admin check', 'New password', 'Sign in']
 
-/** Four short bars with labels: where this full recovery is. */
+/** Four short bars with labels: where this recovery is. */
 export function RecoveryStepper({ states }: { states: StepState[] }) {
   return (
     <ol className="mb-5 grid grid-cols-4 gap-1.5" aria-label="Recovery steps">

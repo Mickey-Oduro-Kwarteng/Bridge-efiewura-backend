@@ -1,11 +1,11 @@
 /**
  * /admin/users/:id: one staff member. Unlock, sign out everywhere, disable, change role; each asks
- * for Face ID. No vault data, by design: admins can't read anyone's vault.
+ * for an emailed code. No vault data, by design: admins can't read anyone's vault.
  */
 import { useCallback, useEffect, useState } from 'react'
 import { LockKeyhole } from 'lucide-react'
 import { useParams } from 'react-router'
-import type { AdminUserWithDevices, AuditRow } from '@/api/types'
+import type { AdminUser, AuditRow } from '@/api/types'
 import { usePendingRecoveries } from '@/features/admin/pending-recoveries'
 import { auditLabel, auditLog, getStaff } from '@/flows/admin'
 import { PageBody } from '@/layouts'
@@ -23,7 +23,7 @@ export default function StaffMemberPage() {
   const { id = '' } = useParams()
   const { user: me } = useSession()
   const pending = usePendingRecoveries()
-  const [user, setUser] = useState<AdminUserWithDevices | null>(null)
+  const [user, setUser] = useState<AdminUser | null>(null)
   const [activity, setActivity] = useState<AuditRow[]>([])
   const [failed, setFailed] = useState(false)
 
@@ -87,7 +87,7 @@ export default function StaffMemberPage() {
         <SettingsRow title="Vault">
           <p className="text-muted flex gap-2.5 text-[13.5px] leading-normal">
             <LockKeyhole aria-hidden="true" className="mt-0.5 size-4 flex-none" />
-            Admins can't see what's in anyone's vault. It's encrypted on their devices, so there's
+            Admins can't see what's in anyone's vault. It's encrypted in their browser, so there's
             nothing here to show.
           </p>
         </SettingsRow>

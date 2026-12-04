@@ -69,7 +69,7 @@ export function Approved({
       </h1>
       <NewPasswordForm
         who={{}}
-        submitLabel={busy ? 'Opening your vault…' : 'Continue to Face ID'}
+        submitLabel={busy ? 'Saving…' : 'Set new password'}
         onSubmit={onSubmit}
         busy={busy}
         error={error}

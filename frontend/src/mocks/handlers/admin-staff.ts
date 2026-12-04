@@ -1,7 +1,7 @@
 /** Admin: the staff list and actions on one staff member. */
 import { audit } from '../db'
 import { endAllSessions, MockError, route } from '../kit'
-import { A, AS, summary, details, find } from './admin-shared'
+import { A, AS, summary, find } from './admin-shared'
 
 export const adminStaffHandlers = [
   // ---------- staff ----------
@@ -29,7 +29,7 @@ export const adminStaffHandlers = [
     A,
   ),
 
-  route('get', '/admin/users/:id', (ctx) => details(ctx.db, find(ctx)), A),
+  route('get', '/admin/users/:id', (ctx) => summary(ctx.db, find(ctx)), A),
 
   route(
     'patch',
@@ -72,7 +72,7 @@ export const adminStaffHandlers = [
         })
         user.role = role
       }
-      return details(db, user)
+      return summary(db, user)
     },
     AS,
   ),
@@ -85,7 +85,7 @@ export const adminStaffHandlers = [
       user.failedAttempts = 0
       user.lockedUntil = null
       audit(ctx.db, 'admin.user_unlocked', { userId: user.id, actorId: ctx.user.id })
-      return details(ctx.db, user)
+      return summary(ctx.db, user)
     },
     AS,
   ),

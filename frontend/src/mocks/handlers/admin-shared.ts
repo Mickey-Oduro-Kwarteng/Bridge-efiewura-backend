@@ -17,27 +17,11 @@ export function summary(db: MockDb, u: MUser) {
     active: u.active,
     lockedUntil: locked ? u.lockedUntil : null,
     failedAttempts: u.failedAttempts,
-    devices: db.passkeys.filter((p) => p.userId === u.id).length,
     createdAt: u.createdAt,
     lastLoginAt: u.lastLoginAt,
     activeSessions: db.sessions.filter(
       (s) => s.userId === u.id && s.stage === 'full' && !isPast(s.expiresAt),
     ).length,
-  }
-}
-
-export function details(db: MockDb, u: MUser) {
-  return {
-    ...summary(db, u),
-    devices: db.passkeys
-      .filter((p) => p.userId === u.id)
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-      .map((d) => ({
-        id: d.id,
-        deviceName: d.deviceName,
-        createdAt: d.createdAt,
-        lastUsedAt: d.lastUsedAt,
-      })),
   }
 }
 

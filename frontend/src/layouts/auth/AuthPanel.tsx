@@ -4,7 +4,7 @@ import { cn } from '@/lib/cn'
 type Props = {
   /** "Step 1 of 2 · Master password": bars on top and a small label. */
   step?: { current: number; total: number; label: string }
-  /** Above the title (a ScanBadge, a BigIcon…). */
+  /** Above the title (a BigIcon…). */
   media?: ReactNode
   /** The page's <h1>. Leave out only when the content brings its own <h1>. */
   title?: ReactNode

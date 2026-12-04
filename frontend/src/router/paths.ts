@@ -9,10 +9,7 @@ export const paths = {
   signIn: '/signin',
   signUp: '/signup',
   signUpConfirm: '/signup/confirm', // EMAIL: ?token=
-  setupDevice: '/setup-device', // register Face ID after sign-up or recovery
-  recover: '/recover',
-  recoverFaceId: '/recover/face-id',
-  recoverDevice: '/recover/device', // EMAIL: ?token=
+  recover: '/recover', // forgot the master password: asks for the email
   recoverFull: '/recover/full', // EMAIL: ?token=
   notMe: '/security/not-me', // EMAIL: ?token=
 
@@ -24,8 +21,6 @@ export const paths = {
   trash: '/vault/trash',
   generator: '/generator',
   account: '/account',
-  accountDevices: '/account/devices',
-  accountAddDevice: '/account/devices/add',
   accountPassword: '/account/password',
   accountSessions: '/account/sessions',
   accountActivity: '/account/activity',

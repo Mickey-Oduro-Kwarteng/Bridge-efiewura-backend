@@ -1,64 +1,8 @@
 /** Helpers several mock controllers share. */
 import type { KdfParams } from '@/api/types'
-import { b64, b64url, utf8 } from '@/crypto/encoding'
-import type { MockDb, MPasskey, MUser } from '../db'
-import { KDF_DEFAULTS, MockError, storeChallenge } from '../kit'
-
-export const rpIdFor = (origin: string) => new URL(origin).hostname
-
-/** Same shape @simplewebauthn/server's generateAuthenticationOptions returns. */
-export function authenticationOptions(
-  db: MockDb,
-  origin: string,
-  purpose: 'signin' | 'recovery' | 'step_up',
-  opts: { passkeys?: MPasskey[]; userId?: string; sessionId?: string } = {},
-) {
-  return {
-    rpId: rpIdFor(origin),
-    challenge: storeChallenge(db, purpose, opts),
-    allowCredentials: (opts.passkeys ?? []).map((p) => ({
-      id: p.credentialId,
-      type: 'public-key' as const,
-      transports: Array.from(new Set([...p.transports, 'hybrid'])),
-    })),
-    timeout: 60_000,
-    userVerification: 'required' as const,
-  }
-}
-
-/** Same shape @simplewebauthn/server's generateRegistrationOptions returns. */
-export function registrationOptions(
-  db: MockDb,
-  origin: string,
-  user: MUser,
-  existing: MPasskey[],
-  sessionId: string,
-) {
-  return {
-    challenge: storeChallenge(db, 'register', { userId: user.id, sessionId }),
-    rp: { name: 'Bridge Gatehouse', id: rpIdFor(origin) },
-    user: { id: b64url.encode(utf8.encode(user.id)), name: user.email, displayName: user.name },
-    pubKeyCredParams: [
-      { alg: -8, type: 'public-key' as const },
-      { alg: -7, type: 'public-key' as const },
-      { alg: -257, type: 'public-key' as const },
-    ],
-    timeout: 60_000,
-    attestation: 'none' as const,
-    excludeCredentials: existing.map((p) => ({
-      id: p.credentialId,
-      type: 'public-key' as const,
-      transports: p.transports,
-    })),
-    authenticatorSelection: {
-      residentKey: 'required' as const,
-      userVerification: 'required' as const,
-      requireResidentKey: true,
-    },
-    extensions: { credProps: true, prf: {} },
-    hints: [],
-  }
-}
+import { b64, utf8 } from '@/crypto/encoding'
+import type { MUser } from '../db'
+import { KDF_DEFAULTS, MockError } from '../kit'
 
 const B64 = /^[A-Za-z0-9+/]+={0,2}$/
 const ENVELOPE = /^[A-Za-z0-9+/=_.:-]+$/
@@ -137,13 +81,6 @@ export const vaultUnlock = (u: MUser) => ({
   salt: u.salt,
   kdfParams: u.kdfParams,
 })
-export const passkeyDto = (p: MPasskey) => ({
-  id: p.id,
-  deviceName: p.deviceName,
-  createdAt: p.createdAt,
-  lastUsedAt: p.lastUsedAt,
-})
-
 /** A stable fake salt for unknown emails, so /auth/prelogin reveals nothing. */
 export async function fakeSalt(email: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', utf8.encode(`mock-prelogin-salt:${email}`))

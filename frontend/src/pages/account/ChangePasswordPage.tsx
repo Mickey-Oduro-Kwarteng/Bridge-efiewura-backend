@@ -1,17 +1,17 @@
 /**
- * /account/password: current password, then the new one. Needs a fresh Face ID check (asked for
+ * /account/password: current password, then the new one. Needs a fresh emailed-code check (asked for
  * automatically). Every other session is signed out; this one stays. Saved passwords don't change:
  * only the key that locks them is re-wrapped.
  */
 import { useState } from 'react'
-import { LogOut, Mail, ScanFace, Vault } from 'lucide-react'
+import { LogOut, Mail, MailCheck, Vault } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { NewPasswordForm } from '@/features/master-password/NewPasswordForm'
 import { changeMasterPassword } from '@/flows/account'
+import { StepUpCancelledError } from '@/flows/step-up'
 import { PageHeader } from '@/layouts'
 import { BackHeader } from '@/layouts/app/BackHeader'
 import { useAction } from '@/lib/use-action'
-import { PasskeyCancelledError } from '@/passkey/types'
 import { paths } from '@/router/paths'
 import { useSession } from '@/session/hooks'
 import { PasswordField, toast } from '@/ui'
@@ -32,7 +32,7 @@ export default function ChangePasswordPage() {
     try {
       await changeMasterPassword(current, next)
     } catch (e) {
-      if (e instanceof PasskeyCancelledError) return // they chose "Not now"
+      if (e instanceof StepUpCancelledError) return // they chose "Not now"
       throw e
     }
     toast.show('Master password changed. Everywhere else was signed out.', { durationMs: 6_000 })
@@ -68,8 +68,9 @@ export default function ChangePasswordPage() {
           />
         </div>
         <SideInfo>
-          <InfoLine icon={<ScanFace />}>
-            You'll be asked for Face ID if your last check was more than 5 minutes ago.
+          <InfoLine icon={<MailCheck />}>
+            We'll email you a code to confirm if you last signed in or confirmed more than 5 minutes
+            ago.
           </InfoLine>
           <InfoLine icon={<LogOut />}>
             Every other device and browser is signed out straight away.

@@ -1,15 +1,6 @@
 /** Helpers shared by the recovery endpoints. */
 import { b64 } from '@/crypto/encoding'
 import { type MockDb } from '../db'
-import { MockError } from '../kit'
-
-export const FAILED = () =>
-  new MockError(
-    401,
-    'RECOVERY_FAILED',
-    'Face ID check failed. Try again or use another recovery option.',
-  )
-
 export function clearLocks(user: MockDb['users'][number]) {
   Object.assign(user, {
     failedAttempts: 0,

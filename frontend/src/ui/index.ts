@@ -7,6 +7,7 @@ export { buttonClass, type ButtonSize, type ButtonVariant } from './button/butto
 
 export { FieldFrame } from './field/FieldFrame'
 export { InputBox } from './field/InputBox'
+export { CodeField } from './field/CodeField'
 export { PasswordField } from './field/PasswordField'
 export { TextArea } from './field/TextArea'
 export { TextField, type TextFieldProps } from './field/TextField'
@@ -26,7 +27,6 @@ export { CountdownRing } from './feedback/CountdownRing'
 export { ErrorState } from './feedback/ErrorState'
 export { LoadingState } from './feedback/LoadingState'
 export { Notice, type NoticeTone } from './feedback/Notice'
-export { ScanBadge } from './feedback/ScanBadge'
 export { Spinner } from './feedback/Spinner'
 
 export { ConfirmDialog } from './dialog/ConfirmDialog'

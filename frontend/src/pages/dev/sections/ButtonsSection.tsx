@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowRight, Copy, Eye, Fingerprint, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ArrowRight, Copy, Eye, Pencil, Plus, Send, Trash2 } from 'lucide-react'
 import { Button, IconButton } from '@/ui'
 import { Row, Section } from '../Section'
 
@@ -34,8 +34,8 @@ export function ButtonsSection() {
           Continue <ArrowRight />
         </Button>
         <Button size="lg" loading={loading} onClick={load}>
-          {!loading && <Fingerprint />}
-          {loading ? 'Checking…' : 'Use Face ID (press me)'}
+          {!loading && <Send />}
+          {loading ? 'Sending…' : 'Send a code (press me)'}
         </Button>
         <Button disabled>Disabled</Button>
       </Row>

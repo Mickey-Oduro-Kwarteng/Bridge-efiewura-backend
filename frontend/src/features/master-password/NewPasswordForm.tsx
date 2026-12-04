@@ -74,8 +74,8 @@ export function NewPasswordForm({
         }
       />
       <Notice tone="warn" icon={<Info />}>
-        <b>Nobody can reset this for you, not even IT.</b> If you forget it, you can still get back
-        in with Face ID on a registered device.
+        <b>Nobody can see this password, not even IT.</b> If you forget it, an admin can let you
+        back in after checking it's really you.
       </Notice>
       {error && <Notice tone="bad">{error}</Notice>}
       <Button type="submit" size="lg" block loading={busy}>

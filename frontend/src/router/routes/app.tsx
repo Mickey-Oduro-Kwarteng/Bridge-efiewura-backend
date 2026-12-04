@@ -2,7 +2,6 @@
 import { Navigate, type RouteObject } from 'react-router'
 import { AppShell } from '@/layouts'
 import AccountPage from '@/pages/account/AccountPage'
-import AddDevicePage from '@/pages/account/AddDevicePage'
 import ChangePasswordPage from '@/pages/account/ChangePasswordPage'
 import GeneratorPage from '@/pages/generator/GeneratorPage'
 import ItemPage from '@/pages/item/ItemPage'
@@ -30,9 +29,7 @@ export const appRoutes: RouteObject[] = [
           { path: paths.trash, element: <TrashPage /> },
           { path: paths.account, element: <AccountPage /> },
           { path: paths.accountPassword, element: <ChangePasswordPage /> },
-          { path: paths.accountAddDevice, element: <AddDevicePage /> },
-          // Devices, sessions and activity are sections of the account page.
-          { path: paths.accountDevices, element: toAccount },
+          // Sessions and activity are sections of the account page.
           { path: paths.accountSessions, element: toAccount },
           { path: paths.accountActivity, element: toAccount },
           ...adminRoutes,

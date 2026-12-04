@@ -1,8 +1,8 @@
-/** /account: settings as rows. Profile, devices, master password, sessions, activity. */
+/** /account: settings as rows. Profile, master password, sessions, activity. */
 import { useEffect, useState } from 'react'
 import { KeyRound } from 'lucide-react'
 import { Link } from 'react-router'
-import type { Account, Passkey } from '@/api/types'
+import type { Account } from '@/api/types'
 import { myAccount } from '@/flows/account'
 import { PageBody, PageHeader } from '@/layouts'
 import { SettingsRow } from '@/layouts/app/SettingsRow'
@@ -10,7 +10,6 @@ import { paths } from '@/router/paths'
 import { useSession } from '@/session/hooks'
 import { buttonClass, ErrorState, LoadingState } from '@/ui'
 import { ActivitySection } from './ActivitySection'
-import { DevicesSection } from './DevicesSection'
 import { ProfileSection } from './ProfileSection'
 import { SessionsSection } from './SessionsSection'
 
@@ -32,10 +31,6 @@ export default function AccountPage() {
         {account && (
           <>
             <ProfileSection account={account} />
-            <DevicesSection
-              devices={account.devices as Passkey[]}
-              onChange={(devices) => setAccount({ ...account, devices })}
-            />
             <SettingsRow
               title="Master password"
               description="Changing it signs you out everywhere else. Your saved passwords stay as they are."

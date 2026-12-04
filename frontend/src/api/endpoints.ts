@@ -17,34 +17,22 @@ export const api = {
   signup: {
     start: (body: { email: string; name: string }) => http.post<T.Message>('/signup/start', body),
     verify: (token: string) => http.post<T.SignupVerify>('/signup/verify', { token }),
-    complete: (body: T.SignupComplete) => http.post<T.NextStep>('/signup/complete', body),
+    /** Creates the account and signs the person in (full session). */
+    complete: (body: T.SignupComplete) => http.post<T.SignupCompleted>('/signup/complete', body),
   },
 
   auth: {
     prelogin: (email: string) => http.post<T.Prelogin>('/auth/prelogin', { email }),
+    /** Step 1: a partial session; a 6-digit code is emailed. */
     password: (body: { email: string; authProof: string }) =>
-      http.post<T.NextStep>('/auth/password', body),
-    passkeyOptions: () => http.post<T.AuthenticationOptions>('/auth/passkey/options'),
-    passkey: (response: T.AuthenticationResponse) =>
-      http.post<T.SignIn>('/auth/passkey', { response }),
+      http.post<T.PasswordOk>('/auth/password', body),
+    /** Step 2: the emailed code. Full session plus the wrapped vault key. */
+    code: (code: string) => http.post<T.SignIn>('/auth/code', { code }),
+    /** A new code (the old one stops working). OTP_COOLDOWN / OTP_LIMIT when asked too often. */
+    resendCode: () => http.post<T.OtpSent>('/auth/code/resend'),
     session: () => http.get<T.SessionInfo>('/auth/session'),
     logout: () => http.post<void>('/auth/logout'),
     logoutAll: () => http.post<T.Ended>('/auth/logout-all'),
-  },
-
-  passkeys: {
-    list: () => http.get<T.Passkey[]>('/passkeys'),
-    registerOptions: (deviceName: string) =>
-      http.post<T.RegistrationOptions>('/passkeys/register/options', { deviceName }),
-    registerVerify: (body: {
-      response: T.RegistrationResponse
-      deviceName: string
-      wrappedKeyPasskey: string
-    }) => http.post<T.PasskeyRegistered>('/passkeys/register/verify', body),
-    rename: (id: string, deviceName: string) =>
-      http.patch<T.Passkey>(`/passkeys/${enc(id)}`, { deviceName }),
-    /** Needs a Face ID check in the last 5 minutes (STEP_UP_REQUIRED otherwise). */
-    remove: (id: string) => http.delete<T.RemovedDevice>(`/passkeys/${enc(id)}`),
   },
 
   vault: {
@@ -64,10 +52,11 @@ export const api = {
 
   account: {
     me: () => http.get<T.Account>('/account'),
-    stepUpOptions: () => http.post<T.AuthenticationOptions>('/account/step-up/options'),
-    stepUpVerify: (response: T.AuthenticationResponse) =>
-      http.post<T.StepUp>('/account/step-up/verify', { response }),
-    /** Needs a Face ID check in the last 5 minutes. Ends every other session. */
+    /** Emails a code before a sensitive action. */
+    stepUpSend: () => http.post<T.OtpSent>('/account/step-up/send'),
+    /** A right code allows sensitive actions for 5 minutes. */
+    stepUpVerify: (code: string) => http.post<T.StepUp>('/account/step-up/verify', { code }),
+    /** Needs an emailed-code check in the last 5 minutes. Ends every other session. */
     changePassword: (body: T.ChangePassword) =>
       http.post<T.PasswordChanged>('/account/password', body),
     sessions: () => http.get<T.SessionRow[]>('/account/sessions'),
@@ -77,24 +66,14 @@ export const api = {
   },
 
   recovery: {
-    // Forgot password, still have a device (Face ID recovery)
-    passkeyOptions: () => http.post<T.AuthenticationOptions>('/recovery/passkey/options'),
-    passkeyVerify: (response: T.AuthenticationResponse) =>
-      http.post<T.RecoveryVerified>('/recovery/passkey/verify', { response }),
-    complete: (body: T.RecoveryComplete) =>
-      http.post<T.RecoveryCompleted>('/recovery/complete', body),
-    // Lost a device, still know the password
-    deviceStart: (email: string) => http.post<T.Message>('/recovery/device/start', { email }),
-    deviceVerify: (body: { token: string; authProof: string }) =>
-      http.post<T.NextStep>('/recovery/device/verify', body),
-    // Lost both: an admin approves
+    // Forgot the master password: an admin approves, this browser keeps a one-off key meanwhile.
     fullStart: (email: string) => http.post<T.Message>('/recovery/full/start', { email }),
     fullVerify: (body: { token: string; recipientPublicKey: string }) =>
       http.post<T.FullRecoveryRequest>('/recovery/full/verify', body),
     fullStatus: (recoveryToken: string) =>
       http.post<T.FullRecoveryStatus>('/recovery/full/status', { recoveryToken }),
     fullComplete: (body: T.RecoveryComplete) =>
-      http.post<T.NextStep>('/recovery/full/complete', body),
+      http.post<T.RecoveryCompleted>('/recovery/full/complete', body),
   },
 
   security: {
@@ -104,11 +83,11 @@ export const api = {
 
   admin: {
     users: (query: T.AdminUsersQuery = {}) => http.get<T.Page<T.AdminUser>>('/admin/users', query),
-    user: (id: string) => http.get<T.AdminUserWithDevices>(`/admin/users/${enc(id)}`),
+    user: (id: string) => http.get<T.AdminUser>(`/admin/users/${enc(id)}`),
     /** Disable/enable and/or change role. Needs step-up. */
     updateUser: (id: string, body: { active?: boolean; role?: T.Role }) =>
-      http.patch<T.AdminUserWithDevices>(`/admin/users/${enc(id)}`, body),
-    unlockUser: (id: string) => http.post<T.AdminUserWithDevices>(`/admin/users/${enc(id)}/unlock`),
+      http.patch<T.AdminUser>(`/admin/users/${enc(id)}`, body),
+    unlockUser: (id: string) => http.post<T.AdminUser>(`/admin/users/${enc(id)}/unlock`),
     revokeSessions: (id: string) => http.post<T.Ended>(`/admin/users/${enc(id)}/sessions/revoke`),
     audit: (query: T.AuditQuery = {}) => http.get<T.Page<T.AuditRow>>('/admin/audit', query),
     settings: () => http.get<T.Settings>('/admin/settings'),

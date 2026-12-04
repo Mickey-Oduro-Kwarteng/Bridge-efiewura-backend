@@ -8,7 +8,6 @@
  *   wrapKey   = HKDF-SHA256(masterKey, "gatehouse-wrap")      never leaves the browser
  *   vaultKey  = 32 random bytes, made once at sign-up
  *   wrappedKeyPw      = seal(wrapKey, vaultKey)
- *   wrappedKeyPasskey = seal(HKDF(PRF output, "gatehouse-passkey-wrap"), vaultKey)
  *   wrappedKeyCompany = RSA-OAEP-SHA256(company public key, vaultKey), base64
  *   envelope  = "v1.<iv base64url>.<AES-256-GCM ciphertext+tag base64url>"
  */
@@ -128,20 +127,6 @@ export async function companyWrap(publicKeyPem: string, vaultKey: VaultKey): Pro
   )
   return b64.encode(await subtle().encrypt({ name: 'RSA-OAEP' }, key, vaultKey))
 }
-
-// ---------- passkey backup of the vault key (SR-10) ----------
-
-/** The fixed PRF input every Gatehouse passkey is asked to evaluate. */
-export async function prfSalt(): Promise<Bytes> {
-  return new Uint8Array(await subtle().digest('SHA-256', utf8.encode('gatehouse-prf-v1')))
-}
-
-/** The key that wraps the vault key backup, from the passkey's PRF output. */
-export const passkeyWrapKey = (prfOutput: ArrayBuffer | Uint8Array) =>
-  hkdf(
-    prfOutput instanceof Uint8Array ? prfOutput : new Uint8Array(prfOutput),
-    'gatehouse-passkey-wrap',
-  )
 
 // ---------- full recovery: one-off RSA key pair (US-24) ----------
 

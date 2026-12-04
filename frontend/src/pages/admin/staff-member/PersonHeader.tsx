@@ -1,12 +1,12 @@
 /** Who this is, and the things an admin can do: unlock, sign out everywhere, disable / enable. */
 import { useState } from 'react'
 import { Ban, LockOpen, LogOut, RotateCcw } from 'lucide-react'
-import type { AdminUserWithDevices } from '@/api/types'
+import type { AdminUser } from '@/api/types'
 import { act } from '@/features/admin/act'
 import { setStaffActive, signOutStaffEverywhere, unlockStaff } from '@/flows/admin'
 import { Avatar, Button, ConfirmDialog } from '@/ui'
 
-type Props = { user: AdminUserWithDevices; isMe: boolean; onChanged(): void }
+type Props = { user: AdminUser; isMe: boolean; onChanged(): void }
 type Pending = 'unlock' | 'signout' | 'disable' | 'enable' | null
 
 const since = (iso: string) =>
@@ -79,7 +79,7 @@ export function PersonHeader({ user, isMe, onChanged }: Props) {
         open={confirm === 'signout'}
         icon={<LogOut />}
         title={`Sign ${first} out everywhere?`}
-        description="Every session ends straight away. They can sign in again with their password and Face ID."
+        description="Every session ends straight away. They can sign in again with their password and an emailed code."
         confirmLabel="Sign out everywhere"
         busy={busy === 'signout'}
         onConfirm={() => run('signout')}

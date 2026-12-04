@@ -1,5 +1,5 @@
 /**
- * /signup, step 1 of 3: name and work email, then "check your email".
+ * /signup, step 1 of 2: name and work email, then "check your email".
  * The answer is the same whether or not the address already has a vault (nobody can probe who
  * works here), so the page always moves on to "check your email".
  */
@@ -63,7 +63,7 @@ export default function SignUpPage() {
 
   return (
     <AuthPanel
-      step={{ current: 1, total: 3, label: 'Your details' }}
+      step={{ current: 1, total: 2, label: 'Your details' }}
       title="Create your vault"
       lead="For TheBridge staff. We'll email you a link to confirm it's really you."
       footer={

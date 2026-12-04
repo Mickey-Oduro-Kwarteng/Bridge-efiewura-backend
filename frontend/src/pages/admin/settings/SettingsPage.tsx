@@ -1,5 +1,5 @@
 /**
- * /admin/settings: rules for everyone, used straight away and logged. Saving asks for Face ID.
+ * /admin/settings: rules for everyone, used straight away and logged. Saving asks for an emailed code.
  * "Last changed by" comes from the audit log (the settings themselves don't record it).
  */
 import { useEffect, useState } from 'react'
