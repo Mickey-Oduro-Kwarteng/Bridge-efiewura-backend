@@ -6,12 +6,6 @@
  * so `Fix` maps those back to `string | null`. A few responses carry fields the spec leaves out;
  * those are added by hand below.
  */
-import type {
-  PublicKeyCredentialCreationOptionsJSON,
-  PublicKeyCredentialRequestOptionsJSON,
-  RegistrationResponseJSON,
-  AuthenticationResponseJSON,
-} from '@simplewebauthn/browser'
 import type { components } from './schema'
 
 type Schemas = components['schemas']
@@ -21,7 +15,8 @@ type Fix<T> = { [K in keyof T]: FixField<T[K]> }
 
 // ---------- shared ----------
 export type Role = 'staff' | 'admin'
-export type SessionStage = 'partial' | 'enrol' | 'full'
+/** partial: password checked, waiting for the emailed code. full: signed in. */
+export type SessionStage = 'partial' | 'full'
 export type KdfParams = {
   algorithm: 'argon2id'
   memoryKiB: number
@@ -38,12 +33,6 @@ export type PublicConfig = Omit<Fix<Schemas['PublicConfigDto']>, 'kdfDefaults'> 
 }
 export type DevMail = Schemas['DevMailDto']
 
-// ---------- WebAuthn ----------
-export type RegistrationOptions = PublicKeyCredentialCreationOptionsJSON
-export type AuthenticationOptions = PublicKeyCredentialRequestOptionsJSON
-export type RegistrationResponse = RegistrationResponseJSON
-export type AuthenticationResponse = AuthenticationResponseJSON
-
 // ---------- sign-up / sign-in ----------
 export type UserBrief = Omit<Schemas['UserBriefDto'], 'role'> & { role: Role }
 export type VaultUnlock = Omit<Schemas['VaultUnlockDto'], 'kdfParams'> & { kdfParams: KdfParams }
@@ -57,19 +46,14 @@ export type PasswordSetup = {
   wrappedKeyPw: string
 }
 export type SignupComplete = PasswordSetup & { token: string; wrappedKeyCompany?: string }
-/** `next` says what to do; sign-up adds `user`, lost-device recovery adds `vault`. */
-export type NextStep = Schemas['NextStepDto'] & {
-  next: 'passkey' | 'register_passkey' | 'sign_in' | string
-  user?: Omit<UserBrief, 'role'>
-  vault?: VaultUnlock
-}
+/** Account made and signed in straight away (the confirm link proved the mailbox). */
+export type SignupCompleted = { csrfToken: string; user: UserBrief }
+/** A 6-digit code was emailed (sign-in step 2, or step-up). */
+export type OtpSent = Schemas['OtpSentDto']
+/** Sign-in step 1 passed: a partial session, and the code is on its way. */
+export type PasswordOk = OtpSent & { csrfToken: string; next: 'code' }
 export type SignIn = { csrfToken: string; user: UserBrief; vault: VaultUnlock }
 export type SessionInfo = Omit<Schemas['SessionInfoDto'], 'user'> & { user: UserBrief }
-
-// ---------- passkeys ----------
-export type Passkey = Fix<Schemas['PasskeyDto']>
-export type PasskeyRegistered = { csrfToken: string; passkey: Passkey }
-export type RemovedDevice = { removed: Passkey }
 
 // ---------- vault ----------
 export type VaultItem = Fix<Schemas['VaultItemDto']>
@@ -79,10 +63,7 @@ export type TrashItem = Schemas['TrashItemDto']
 export type Purged = Schemas['PurgedDto']
 
 // ---------- account ----------
-export type Account = Omit<Fix<Schemas['AccountDto']>, 'devices' | 'role'> & {
-  role: Role
-  devices: Passkey[]
-}
+export type Account = Omit<Fix<Schemas['AccountDto']>, 'role'> & { role: Role }
 export type StepUp = Schemas['StepUpDto']
 export type ChangePassword = PasswordSetup & {
   currentAuthProof: string
@@ -95,9 +76,6 @@ export type ActivityRow = Fix<Schemas['ActivityRowDto']>
 export type Page<T> = { page: number; pageSize: number; total: number; items: T[] }
 
 // ---------- recovery ----------
-export type RecoveryVerified = Omit<Schemas['RecoveryVerifiedDto'], 'kdfParams'> & {
-  kdfParams: KdfParams
-}
 export type RecoveryComplete = PasswordSetup & { recoveryToken: string }
 export type RecoveryCompleted = Schemas['RecoveryCompletedDto']
 export type FullRecoveryRequest = Schemas['FullRecoveryRequestDto']
@@ -108,10 +86,8 @@ export type FullRecoveryStatus = Omit<Fix<Schemas['FullRecoveryStatusDto']>, 'kd
 export type NotMe = Schemas['NotMeDto']
 
 // ---------- admin ----------
-/** A row of GET /admin/users. `devices` is a count. */
+/** A staff member as admins see them (list rows, the detail page and admin changes). */
 export type AdminUser = Fix<Schemas['AdminUserDto']>
-/** GET /admin/users/:id (and admin changes): same fields, but `devices` is the list of devices. */
-export type AdminUserWithDevices = Omit<AdminUser, 'devices'> & { devices: Passkey[] }
 export type AdminUserStatus = AdminUser['status']
 export type AdminUsersQuery = {
   q?: string

@@ -132,81 +132,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** US-03: create the account; returns an enrolment session for Face ID set-up */
+        /** US-03: create the account and sign in (the confirm link + new password are the two factors) */
         post: operations["SignupController_complete"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/api/v1/passkeys": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** US-18: my devices */
-        get: operations["PasskeysController_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/passkeys/register/options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Start Face ID registration (full sessions need a Face ID check in the last 5 minutes) */
-        post: operations["PasskeysController_options"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/passkeys/register/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Save the passkey and its vault key backup; finishes sign-up or adds a device */
-        post: operations["PasskeysController_verify"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/passkeys/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** US-19: remove a device. Needs Face ID in the last 5 minutes; the last device cannot be removed */
-        delete: operations["PasskeysController_remove"];
-        options?: never;
-        head?: never;
-        /** US-18: rename a device */
-        patch: operations["PasskeysController_rename"];
         trace?: never;
     };
     "/api/v1/auth/prelogin": {
@@ -235,7 +166,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sign-in step 1 (US-05): password proof; returns a partial session */
+        /** Sign-in step 1 (US-05): password proof. Returns a partial session and emails a 6-digit code */
         post: operations["AuthController_password"];
         delete?: never;
         options?: never;
@@ -243,7 +174,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/passkey/options": {
+    "/api/v1/auth/code/resend": {
         parameters: {
             query?: never;
             header?: never;
@@ -252,15 +183,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sign-in step 2, part 1: passkey challenge (QR / phone allowed) */
-        post: operations["AuthController_passkeyOptions"];
+        /** Sign-in step 2: email a new code (the old one stops working) */
+        post: operations["AuthController_resend"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/passkey": {
+    "/api/v1/auth/code": {
         parameters: {
             query?: never;
             header?: never;
@@ -269,8 +200,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sign-in step 2 (US-06): verify Face ID; returns a full session and the wrapped vault key */
-        post: operations["AuthController_passkey"];
+        /** Sign-in step 2 (US-06): the emailed code. Returns a full session and the wrapped vault key */
+        post: operations["AuthController_code"];
         delete?: never;
         options?: never;
         head?: never;
@@ -423,7 +354,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** My profile and registered devices */
+        /** My profile */
         get: operations["AccountController_me"];
         put?: never;
         post?: never;
@@ -433,7 +364,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/account/step-up/options": {
+    "/api/v1/account/step-up/send": {
         parameters: {
             query?: never;
             header?: never;
@@ -442,8 +373,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** SR-09: start a fresh Face ID check before a sensitive action */
-        post: operations["AccountController_stepUpOptions"];
+        /** SR-09: email a code before a sensitive action (password change, admin changes) */
+        post: operations["AccountController_stepUpSend"];
         delete?: never;
         options?: never;
         head?: never;
@@ -459,7 +390,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** SR-09: finish the Face ID check; sensitive actions are allowed for 5 minutes */
+        /** SR-09: check the emailed code; sensitive actions are allowed for 5 minutes */
         post: operations["AccountController_stepUpVerify"];
         delete?: never;
         options?: never;
@@ -476,7 +407,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** US-20: change the master password. Needs the current password proof and Face ID in the last 5 minutes; other sessions end */
+        /** US-20: change the master password. Needs the current password proof and an emailed-code check in the last 5 minutes; other sessions end */
         post: operations["AccountController_changePassword"];
         delete?: never;
         options?: never;
@@ -535,91 +466,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/recovery/passkey/options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Start Face ID recovery (no email needed: the passkey says who you are) */
-        post: operations["RecoveryController_options"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/recovery/passkey/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Check Face ID; returns the passkey vault key backup and a one-time recovery token */
-        post: operations["RecoveryController_verify"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/recovery/complete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Set the new master password after recovery; ends all sessions */
-        post: operations["RecoveryController_complete"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/recovery/device/start": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** US-23: lost my device but know my password. Emails a 15-minute link */
-        post: operations["RecoveryController_deviceStart"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/recovery/device/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** US-23: emailed link + master password proof. Returns an enrolment session to register the new device */
-        post: operations["RecoveryController_deviceVerify"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/admin/users": {
         parameters: {
             query?: never;
@@ -644,7 +490,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Staff details: devices, sessions, lockout */
+        /** Staff details: sessions, lockout */
         get: operations["AdminController_details"];
         put?: never;
         post?: never;
@@ -732,7 +578,7 @@ export interface paths {
         };
         /** US-30: current rules (allowed email domains, idle timeout, lockout) */
         get: operations["AdminAuditController_get"];
-        /** US-30: change rules. Needs Face ID in the last 5 minutes; every change is logged */
+        /** US-30: change rules. Needs an emailed-code check in the last 5 minutes; every change is logged */
         put: operations["AdminAuditController_put"];
         post?: never;
         delete?: never;
@@ -767,7 +613,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Approve a full recovery. Needs Face ID in the last 5 minutes; not for your own account */
+        /** Approve a full recovery. Needs an emailed-code check in the last 5 minutes; not for your own account */
         post: operations["AdminRecoveriesController_approve"];
         delete?: never;
         options?: never;
@@ -784,7 +630,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Reject a full recovery. Needs Face ID in the last 5 minutes */
+        /** Reject a full recovery. Needs an emailed-code check in the last 5 minutes */
         post: operations["AdminRecoveriesController_reject"];
         delete?: never;
         options?: never;
@@ -852,7 +698,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** US-24: set the new master password. Old devices are removed; returns an enrolment session to add Face ID */
+        /** US-24: set the new master password. Every session ends; sign in again with the new password and an emailed code */
         post: operations["FullRecoveryController_complete"];
         delete?: never;
         options?: never;
@@ -889,8 +735,6 @@ export interface components {
              */
             allowedEmailDomains: string[];
             kdfDefaults: components["schemas"]["KdfParamsOut"];
-            /** @example localhost */
-            rpId: string;
             /** @description Company recovery public key (PEM, RSA-OAEP SHA-256); null when not set up */
             recoveryPublicKey?: Record<string, never> | null;
             /** @example 10 */
@@ -962,60 +806,17 @@ export interface components {
             /** @description Vault key encrypted to the company recovery public key (SR-12) */
             wrappedKeyCompany?: string;
         };
-        NextStepDto: {
-            /** @description Send back in the x-csrf-token header on every changing request */
-            csrfToken: string;
-            /**
-             * @description What the browser does next: 'passkey' | 'register_passkey'
-             * @example passkey
-             */
-            next: string;
-        };
-        PasskeyDto: {
+        UserBriefDto: {
             id: string;
-            /** @example Ama's iPhone */
-            deviceName: string;
-            /** Format: date-time */
-            createdAt: string;
-            lastUsedAt?: Record<string, never> | null;
+            email: string;
+            name: string;
+            /** @enum {string} */
+            role?: "staff" | "admin";
         };
-        PasskeyRegisterOptionsDto: {
-            /** @example Ama's iPhone */
-            deviceName: string;
-        };
-        WebAuthnOptionsDto: {
-            /** @description base64url challenge, single use, 5 minutes */
-            challenge: string;
-            /** @example localhost */
-            rpId?: string;
-            /** @example 60000 */
-            timeout?: number;
-            /** @example required */
-            userVerification?: string;
-            /** @description Sign-in/step-up: your passkeys (with "hybrid" for the QR code). Recovery: empty (discoverable) */
-            allowCredentials?: Record<string, never>[];
-            /** @description Registration only: rp, user, pubKeyCredParams, excludeCredentials, authenticatorSelection, extensions.prf */
-            rp?: Record<string, never>;
-        };
-        PasskeyRegisterVerifyDto: {
-            /** @description PublicKeyCredential JSON from @simplewebauthn/browser */
-            response: Record<string, never>;
-            /** @example Ama's iPhone */
-            deviceName: string;
-            /** @description Vault key encrypted with the key from this passkey (PRF), for Face ID recovery */
-            wrappedKeyPasskey: string;
-        };
-        PasskeyRegisteredDto: {
+        SignupCompletedDto: {
             /** @description Send back in the x-csrf-token header on every changing request */
             csrfToken: string;
-            passkey: components["schemas"]["PasskeyDto"];
-        };
-        PasskeyRenameDto: {
-            /** @example Ama's MacBook */
-            deviceName: string;
-        };
-        RemovedDeviceDto: {
-            removed: components["schemas"]["PasskeyDto"];
+            user: components["schemas"]["UserBriefDto"];
         };
         EmailDto: {
             /** @example ama.owusu@thebridge.com */
@@ -1031,16 +832,47 @@ export interface components {
             email: string;
             authProof: string;
         };
-        WebAuthnResponseDto: {
-            /** @description PublicKeyCredential JSON from @simplewebauthn/browser */
-            response: Record<string, never>;
+        PasswordOkDto: {
+            /** @description Send back in the x-csrf-token header on every changing request */
+            csrfToken: string;
+            /**
+             * @description Next step: send the emailed code to POST /auth/code
+             * @example code
+             */
+            next: string;
+            /**
+             * @description Where the code went, partly hidden
+             * @example k***@thebridge.com
+             */
+            sentTo: string;
+            /** @example 10 */
+            expiresInMinutes: number;
+            /**
+             * @description Wait this long before POST /auth/code/resend
+             * @example 30
+             */
+            resendAfterSeconds: number;
         };
-        UserBriefDto: {
-            id: string;
-            email: string;
-            name: string;
-            /** @enum {string} */
-            role?: "staff" | "admin";
+        OtpSentDto: {
+            /**
+             * @description Where the code went, partly hidden
+             * @example k***@thebridge.com
+             */
+            sentTo: string;
+            /** @example 10 */
+            expiresInMinutes: number;
+            /**
+             * @description Wait this long before asking for another code
+             * @example 30
+             */
+            resendAfterSeconds: number;
+        };
+        OtpCodeDto: {
+            /**
+             * @description 6 digits, as emailed
+             * @example 042917
+             */
+            code: string;
         };
         VaultUnlockDto: {
             /** @description Vault key encrypted with the password-derived key */
@@ -1057,8 +889,11 @@ export interface components {
         SessionInfoDto: {
             /** @description Send back in the x-csrf-token header on every changing request */
             csrfToken: string;
-            /** @enum {string} */
-            stage: "partial" | "enrol" | "full";
+            /**
+             * @description partial: waiting for the emailed code
+             * @enum {string}
+             */
+            stage: "partial" | "full";
             /** Format: date-time */
             expiresAt: string;
             user: components["schemas"]["UserBriefDto"];
@@ -1131,7 +966,6 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             lastLoginAt?: Record<string, never> | null;
-            devices: components["schemas"]["PasskeyDto"][];
         };
         StepUpDto: {
             /** @example true */
@@ -1190,36 +1024,6 @@ export interface components {
             total: number;
             items: components["schemas"]["ActivityRowDto"][];
         };
-        RecoveryVerifiedDto: {
-            /** @description One-time token for /recovery/complete (10 minutes) */
-            recoveryToken: string;
-            expiresInMinutes: number;
-            email: string;
-            /** @description This passkey's backup of the vault key; open it with the passkey's PRF key */
-            wrappedKeyPasskey: string;
-            kdfParams: components["schemas"]["KdfParamsOut"];
-        };
-        RecoveryCompleteDto: {
-            /** @description base64, 16+ random bytes for Argon2id */
-            salt: string;
-            kdfParams: components["schemas"]["KdfParamsDto"];
-            /** @description base64 of the 32-byte proof derived from the master password */
-            authProof: string;
-            /** @description Vault key encrypted with the password-derived key */
-            wrappedKeyPw: string;
-            recoveryToken: string;
-        };
-        RecoveryCompletedDto: {
-            /** @example true */
-            ok: boolean;
-            /** @example sign_in */
-            next: string;
-        };
-        DeviceRecoveryVerifyDto: {
-            /** @description Token from the emailed link */
-            token: string;
-            authProof: string;
-        };
         AdminUserDto: {
             id: string;
             email: string;
@@ -1231,8 +1035,6 @@ export interface components {
             active: boolean;
             lockedUntil?: Record<string, never> | null;
             failedAttempts: number;
-            /** @description Number of registered devices */
-            devices: number;
             /** Format: date-time */
             createdAt: string;
             lastLoginAt?: Record<string, never> | null;
@@ -1353,6 +1155,22 @@ export interface components {
             kdfParams: components["schemas"]["KdfParamsOut"];
             /** Format: date-time */
             expiresAt: string;
+        };
+        RecoveryCompleteDto: {
+            /** @description base64, 16+ random bytes for Argon2id */
+            salt: string;
+            kdfParams: components["schemas"]["KdfParamsDto"];
+            /** @description base64 of the 32-byte proof derived from the master password */
+            authProof: string;
+            /** @description Vault key encrypted with the password-derived key */
+            wrappedKeyPw: string;
+            recoveryToken: string;
+        };
+        RecoveryCompletedDto: {
+            /** @example true */
+            ok: boolean;
+            /** @example sign_in */
+            next: string;
         };
     };
     responses: never;
@@ -1747,7 +1565,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NextStepDto"];
+                    "application/json": components["schemas"]["SignupCompletedDto"];
                 };
             };
             /** @description `LINK_INVALID`: Emailed link is wrong or already used<br>`KDF_PARAMS`: Argon2id settings below the agreed minimum<br>`BAD_PROOF`: Password proof is not 32 bytes<br>`COMPANY_COPY_REQUIRED`: wrappedKeyCompany is required */
@@ -1779,274 +1597,6 @@ export interface operations {
             };
             /** @description `BUSY`: Sign-in is overloaded; `retryAfterSeconds` */
             503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-        };
-    };
-    PasskeysController_list: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Required on POST/PUT/PATCH/DELETE */
-                "x-csrf-token"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PasskeyDto"][];
-                };
-            };
-            /** @description `NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-            /** @description `CSRF`: Missing or wrong x-csrf-token header */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-        };
-    };
-    PasskeysController_options: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Required on POST/PUT/PATCH/DELETE */
-                "x-csrf-token"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PasskeyRegisterOptionsDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WebAuthnOptionsDto"];
-                };
-            };
-            /** @description `NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-            /**
-             * @description `STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry
-             *
-             *     `CSRF`: Missing or wrong x-csrf-token header
-             */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-        };
-    };
-    PasskeysController_verify: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Required on POST/PUT/PATCH/DELETE */
-                "x-csrf-token"?: string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PasskeyRegisterVerifyDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PasskeyRegisteredDto"];
-                };
-            };
-            /**
-             * @description `PASSKEY_FAILED`: Face ID check failed
-             *
-             *     `NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step
-             */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-            /**
-             * @description `STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry
-             *
-             *     `CSRF`: Missing or wrong x-csrf-token header
-             */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-            /** @description `PASSKEY_EXISTS`: Passkey already registered */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-        };
-    };
-    PasskeysController_remove: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Required on POST/PUT/PATCH/DELETE */
-                "x-csrf-token"?: string;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RemovedDeviceDto"];
-                };
-            };
-            /** @description `NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-            /**
-             * @description `STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry
-             *
-             *     `CSRF`: Missing or wrong x-csrf-token header
-             */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-            /** @description `NOT_FOUND`: Not found (or not yours) */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-            /** @description `LAST_DEVICE`: Cannot remove the only device */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-        };
-    };
-    PasskeysController_rename: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description Required on POST/PUT/PATCH/DELETE */
-                "x-csrf-token"?: string;
-            };
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PasskeyRenameDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PasskeyDto"];
-                };
-            };
-            /** @description `NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-            /** @description `CSRF`: Missing or wrong x-csrf-token header */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-            /** @description `NOT_FOUND`: Not found (or not yours) */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2097,7 +1647,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NextStepDto"];
+                    "application/json": components["schemas"]["PasswordOkDto"];
                 };
             };
             /** @description `BAD_PROOF`: Password proof is not 32 bytes */
@@ -2147,7 +1697,7 @@ export interface operations {
             };
         };
     };
-    AuthController_passkeyOptions: {
+    AuthController_resend: {
         parameters: {
             query?: never;
             header?: {
@@ -2164,7 +1714,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WebAuthnOptionsDto"];
+                    "application/json": components["schemas"]["OtpSentDto"];
                 };
             };
             /** @description `NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step */
@@ -2185,9 +1735,18 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDto"];
                 };
             };
+            /** @description `OTP_COOLDOWN`: A code was just sent; `retryAfterSeconds`<br>`OTP_LIMIT`: Too many codes sent for this session; start again later */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDto"];
+                };
+            };
         };
     };
-    AuthController_passkey: {
+    AuthController_code: {
         parameters: {
             query?: never;
             header?: {
@@ -2199,7 +1758,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WebAuthnResponseDto"];
+                "application/json": components["schemas"]["OtpCodeDto"];
             };
         };
         responses: {
@@ -2212,7 +1771,7 @@ export interface operations {
                 };
             };
             /**
-             * @description `PASSKEY_FAILED`: Face ID check failed
+             * @description `OTP_INVALID`: Wrong emailed code; `triesLeft` says how many tries the code has left
              *
              *     `NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step
              */
@@ -2226,6 +1785,15 @@ export interface operations {
             };
             /** @description `CSRF`: Missing or wrong x-csrf-token header */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDto"];
+                };
+            };
+            /** @description `OTP_EXPIRED`: No live code (expired, replaced or used); ask for a new one */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2834,7 +2402,7 @@ export interface operations {
             };
         };
     };
-    AccountController_stepUpOptions: {
+    AccountController_stepUpSend: {
         parameters: {
             query?: never;
             header?: {
@@ -2851,7 +2419,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WebAuthnOptionsDto"];
+                    "application/json": components["schemas"]["OtpSentDto"];
                 };
             };
             /** @description `NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step */
@@ -2865,6 +2433,15 @@ export interface operations {
             };
             /** @description `CSRF`: Missing or wrong x-csrf-token header */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDto"];
+                };
+            };
+            /** @description `OTP_COOLDOWN`: A code was just sent; `retryAfterSeconds`<br>`OTP_LIMIT`: Too many codes sent for this session; start again later */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2886,7 +2463,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WebAuthnResponseDto"];
+                "application/json": components["schemas"]["OtpCodeDto"];
             };
         };
         responses: {
@@ -2898,7 +2475,7 @@ export interface operations {
                     "application/json": components["schemas"]["StepUpDto"];
                 };
             };
-            /** @description `PASSKEY_FAILED`: Face ID check failed */
+            /** @description `OTP_INVALID`: Wrong emailed code; `triesLeft` says how many tries the code has left */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -2909,6 +2486,15 @@ export interface operations {
             };
             /** @description `CSRF`: Missing or wrong x-csrf-token header */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDto"];
+                };
+            };
+            /** @description `OTP_EXPIRED`: No live code (expired, replaced or used); ask for a new one */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2979,9 +2565,9 @@ export interface operations {
                 };
             };
             /**
-             * @description `STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry
+             * @description `STEP_UP_REQUIRED`: Do an emailed-code check (POST /account/step-up/send, then /verify) and retry
              *
-             *     `STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry
+             *     `STEP_UP_REQUIRED`: Do an emailed-code check (POST /account/step-up/send, then /verify) and retry
              */
             403: {
                 headers: {
@@ -3154,225 +2740,6 @@ export interface operations {
             };
         };
     };
-    RecoveryController_options: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WebAuthnOptionsDto"];
-                };
-            };
-        };
-    };
-    RecoveryController_verify: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WebAuthnResponseDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecoveryVerifiedDto"];
-                };
-            };
-            /** @description `RECOVERY_FAILED`: Face ID recovery check failed */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-            /** @description `ACCOUNT_LOCKED`: Locked after too many failures; `retryAfter` says until when */
-            423: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-            /** @description `TOO_MANY_ATTEMPTS`: Too many checks already in flight; try again in a moment */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-        };
-    };
-    RecoveryController_complete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RecoveryCompleteDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RecoveryCompletedDto"];
-                };
-            };
-            /** @description `KDF_PARAMS`: Argon2id settings below the agreed minimum */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-            /** @description `RECOVERY_EXPIRED`: Recovery request expired or not valid */
-            410: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-            /** @description `BUSY`: Sign-in is overloaded; `retryAfterSeconds` */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-        };
-    };
-    RecoveryController_deviceStart: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EmailDto"];
-            };
-        };
-        responses: {
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MessageDto"];
-                };
-            };
-        };
-    };
-    RecoveryController_deviceVerify: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DeviceRecoveryVerifyDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NextStepDto"];
-                };
-            };
-            /** @description `LINK_INVALID`: Emailed link is wrong or already used */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-            /** @description `INVALID_CREDENTIALS`: Wrong password (never says whether the email exists) */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-            /** @description `LINK_EXPIRED`: Emailed link has expired */
-            410: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-            /** @description `ACCOUNT_LOCKED`: Locked after too many failures; `retryAfter` says until when */
-            423: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-            /** @description `TOO_MANY_ATTEMPTS`: Too many checks already in flight; try again in a moment */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-            /** @description `BUSY`: Sign-in is overloaded; `retryAfterSeconds` */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorDto"];
-                };
-            };
-        };
-    };
     AdminController_list: {
         parameters: {
             query?: {
@@ -3524,7 +2891,7 @@ export interface operations {
             /**
              * @description `SELF_CHANGE`: Admins cannot disable or re-role themselves
              *
-             *     `STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry
+             *     `STEP_UP_REQUIRED`: Do an emailed-code check (POST /account/step-up/send, then /verify) and retry
              */
             403: {
                 headers: {
@@ -3576,7 +2943,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDto"];
                 };
             };
-            /** @description `STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry */
+            /** @description `STEP_UP_REQUIRED`: Do an emailed-code check (POST /account/step-up/send, then /verify) and retry */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3627,7 +2994,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDto"];
                 };
             };
-            /** @description `STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry */
+            /** @description `STEP_UP_REQUIRED`: Do an emailed-code check (POST /account/step-up/send, then /verify) and retry */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3807,7 +3174,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorDto"];
                 };
             };
-            /** @description `STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry */
+            /** @description `STEP_UP_REQUIRED`: Do an emailed-code check (POST /account/step-up/send, then /verify) and retry */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -3898,7 +3265,7 @@ export interface operations {
             /**
              * @description `SELF_APPROVAL`: Admins cannot decide their own recovery
              *
-             *     `STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry
+             *     `STEP_UP_REQUIRED`: Do an emailed-code check (POST /account/step-up/send, then /verify) and retry
              */
             403: {
                 headers: {
@@ -3984,7 +3351,7 @@ export interface operations {
             /**
              * @description `SELF_APPROVAL`: Admins cannot decide their own recovery
              *
-             *     `STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry
+             *     `STEP_UP_REQUIRED`: Do an emailed-code check (POST /account/step-up/send, then /verify) and retry
              */
             403: {
                 headers: {
@@ -4146,7 +3513,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NextStepDto"];
+                    "application/json": components["schemas"]["RecoveryCompletedDto"];
                 };
             };
             /** @description `KDF_PARAMS`: Argon2id settings below the agreed minimum */

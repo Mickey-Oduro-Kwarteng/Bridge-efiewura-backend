@@ -522,7 +522,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NextStepDto"
+                  "$ref": "#/components/schemas/SignupCompletedDto"
                 }
               }
             }
@@ -568,381 +568,9 @@
             }
           }
         },
-        "summary": "US-03: create the account; returns an enrolment session for Face ID set-up",
+        "summary": "US-03: create the account and sign in (the confirm link + new password are the two factors)",
         "tags": [
           "Sign-up"
-        ]
-      }
-    },
-    "/api/v1/passkeys": {
-      "get": {
-        "operationId": "PasskeysController_list",
-        "parameters": [
-          {
-            "name": "x-csrf-token",
-            "in": "header",
-            "description": "Required on POST/PUT/PATCH/DELETE",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PasskeyDto"
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`CSRF`: Missing or wrong x-csrf-token header",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "gh_session": []
-          }
-        ],
-        "summary": "US-18: my devices",
-        "tags": [
-          "Passkeys"
-        ]
-      }
-    },
-    "/api/v1/passkeys/register/options": {
-      "post": {
-        "operationId": "PasskeysController_options",
-        "parameters": [
-          {
-            "name": "x-csrf-token",
-            "in": "header",
-            "description": "Required on POST/PUT/PATCH/DELETE",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PasskeyRegisterOptionsDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WebAuthnOptionsDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry\n\n`CSRF`: Missing or wrong x-csrf-token header",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "gh_session": []
-          }
-        ],
-        "summary": "Start Face ID registration (full sessions need a Face ID check in the last 5 minutes)",
-        "tags": [
-          "Passkeys"
-        ]
-      }
-    },
-    "/api/v1/passkeys/register/verify": {
-      "post": {
-        "operationId": "PasskeysController_verify",
-        "parameters": [
-          {
-            "name": "x-csrf-token",
-            "in": "header",
-            "description": "Required on POST/PUT/PATCH/DELETE",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PasskeyRegisterVerifyDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PasskeyRegisteredDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`PASSKEY_FAILED`: Face ID check failed\n\n`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry\n\n`CSRF`: Missing or wrong x-csrf-token header",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`PASSKEY_EXISTS`: Passkey already registered",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "gh_session": []
-          }
-        ],
-        "summary": "Save the passkey and its vault key backup; finishes sign-up or adds a device",
-        "tags": [
-          "Passkeys"
-        ]
-      }
-    },
-    "/api/v1/passkeys/{id}": {
-      "patch": {
-        "operationId": "PasskeysController_rename",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-csrf-token",
-            "in": "header",
-            "description": "Required on POST/PUT/PATCH/DELETE",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PasskeyRenameDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PasskeyDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`CSRF`: Missing or wrong x-csrf-token header",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`NOT_FOUND`: Not found (or not yours)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "gh_session": []
-          }
-        ],
-        "summary": "US-18: rename a device",
-        "tags": [
-          "Passkeys"
-        ]
-      },
-      "delete": {
-        "operationId": "PasskeysController_remove",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-csrf-token",
-            "in": "header",
-            "description": "Required on POST/PUT/PATCH/DELETE",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RemovedDeviceDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry\n\n`CSRF`: Missing or wrong x-csrf-token header",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`NOT_FOUND`: Not found (or not yours)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`LAST_DEVICE`: Cannot remove the only device",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "gh_session": []
-          }
-        ],
-        "summary": "US-19: remove a device. Needs Face ID in the last 5 minutes; the last device cannot be removed",
-        "tags": [
-          "Passkeys"
         ]
       }
     },
@@ -998,7 +626,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NextStepDto"
+                  "$ref": "#/components/schemas/PasswordOkDto"
                 }
               }
             }
@@ -1054,15 +682,15 @@
             }
           }
         },
-        "summary": "Sign-in step 1 (US-05): password proof; returns a partial session",
+        "summary": "Sign-in step 1 (US-05): password proof. Returns a partial session and emails a 6-digit code",
         "tags": [
           "Sign-in and sessions"
         ]
       }
     },
-    "/api/v1/auth/passkey/options": {
+    "/api/v1/auth/code/resend": {
       "post": {
-        "operationId": "AuthController_passkeyOptions",
+        "operationId": "AuthController_resend",
         "parameters": [
           {
             "name": "x-csrf-token",
@@ -1080,7 +708,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WebAuthnOptionsDto"
+                  "$ref": "#/components/schemas/OtpSentDto"
                 }
               }
             }
@@ -1104,6 +732,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "`OTP_COOLDOWN`: A code was just sent; `retryAfterSeconds`<br>`OTP_LIMIT`: Too many codes sent for this session; start again later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1111,15 +749,15 @@
             "gh_session": []
           }
         ],
-        "summary": "Sign-in step 2, part 1: passkey challenge (QR / phone allowed)",
+        "summary": "Sign-in step 2: email a new code (the old one stops working)",
         "tags": [
           "Sign-in and sessions"
         ]
       }
     },
-    "/api/v1/auth/passkey": {
+    "/api/v1/auth/code": {
       "post": {
-        "operationId": "AuthController_passkey",
+        "operationId": "AuthController_code",
         "parameters": [
           {
             "name": "x-csrf-token",
@@ -1136,7 +774,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WebAuthnResponseDto"
+                "$ref": "#/components/schemas/OtpCodeDto"
               }
             }
           }
@@ -1153,7 +791,7 @@
             }
           },
           "401": {
-            "description": "`PASSKEY_FAILED`: Face ID check failed\n\n`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
+            "description": "`OTP_INVALID`: Wrong emailed code; `triesLeft` says how many tries the code has left\n\n`NOT_SIGNED_IN`: No valid session<br>`SESSION_STAGE`: The session is at the wrong stage for this step",
             "content": {
               "application/json": {
                 "schema": {
@@ -1164,6 +802,16 @@
           },
           "403": {
             "description": "`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`OTP_EXPIRED`: No live code (expired, replaced or used); ask for a new one",
             "content": {
               "application/json": {
                 "schema": {
@@ -1198,7 +846,7 @@
             "gh_session": []
           }
         ],
-        "summary": "Sign-in step 2 (US-06): verify Face ID; returns a full session and the wrapped vault key",
+        "summary": "Sign-in step 2 (US-06): the emailed code. Returns a full session and the wrapped vault key",
         "tags": [
           "Sign-in and sessions"
         ]
@@ -2031,15 +1679,15 @@
             "gh_session": []
           }
         ],
-        "summary": "My profile and registered devices",
+        "summary": "My profile",
         "tags": [
           "Account"
         ]
       }
     },
-    "/api/v1/account/step-up/options": {
+    "/api/v1/account/step-up/send": {
       "post": {
-        "operationId": "AccountController_stepUpOptions",
+        "operationId": "AccountController_stepUpSend",
         "parameters": [
           {
             "name": "x-csrf-token",
@@ -2057,7 +1705,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WebAuthnOptionsDto"
+                  "$ref": "#/components/schemas/OtpSentDto"
                 }
               }
             }
@@ -2081,6 +1729,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "`OTP_COOLDOWN`: A code was just sent; `retryAfterSeconds`<br>`OTP_LIMIT`: Too many codes sent for this session; start again later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2088,7 +1746,7 @@
             "gh_session": []
           }
         ],
-        "summary": "SR-09: start a fresh Face ID check before a sensitive action",
+        "summary": "SR-09: email a code before a sensitive action (password change, admin changes)",
         "tags": [
           "Account"
         ]
@@ -2113,7 +1771,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WebAuthnResponseDto"
+                "$ref": "#/components/schemas/OtpCodeDto"
               }
             }
           }
@@ -2130,7 +1788,7 @@
             }
           },
           "401": {
-            "description": "`PASSKEY_FAILED`: Face ID check failed",
+            "description": "`OTP_INVALID`: Wrong emailed code; `triesLeft` says how many tries the code has left",
             "content": {
               "application/json": {
                 "schema": {
@@ -2141,6 +1799,16 @@
           },
           "403": {
             "description": "`CSRF`: Missing or wrong x-csrf-token header",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`OTP_EXPIRED`: No live code (expired, replaced or used); ask for a new one",
             "content": {
               "application/json": {
                 "schema": {
@@ -2175,7 +1843,7 @@
             "gh_session": []
           }
         ],
-        "summary": "SR-09: finish the Face ID check; sensitive actions are allowed for 5 minutes",
+        "summary": "SR-09: check the emailed code; sensitive actions are allowed for 5 minutes",
         "tags": [
           "Account"
         ]
@@ -2237,7 +1905,7 @@
             }
           },
           "403": {
-            "description": "`STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry\n\n`STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry",
+            "description": "`STEP_UP_REQUIRED`: Do an emailed-code check (POST /account/step-up/send, then /verify) and retry\n\n`STEP_UP_REQUIRED`: Do an emailed-code check (POST /account/step-up/send, then /verify) and retry",
             "content": {
               "application/json": {
                 "schema": {
@@ -2282,7 +1950,7 @@
             "gh_session": []
           }
         ],
-        "summary": "US-20: change the master password. Needs the current password proof and Face ID in the last 5 minutes; other sessions end",
+        "summary": "US-20: change the master password. Needs the current password proof and an emailed-code check in the last 5 minutes; other sessions end",
         "tags": [
           "Account"
         ]
@@ -2498,276 +2166,6 @@
         ]
       }
     },
-    "/api/v1/recovery/passkey/options": {
-      "post": {
-        "operationId": "RecoveryController_options",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WebAuthnOptionsDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Start Face ID recovery (no email needed: the passkey says who you are)",
-        "tags": [
-          "Recovery"
-        ]
-      }
-    },
-    "/api/v1/recovery/passkey/verify": {
-      "post": {
-        "operationId": "RecoveryController_verify",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WebAuthnResponseDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecoveryVerifiedDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`RECOVERY_FAILED`: Face ID recovery check failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "423": {
-            "description": "`ACCOUNT_LOCKED`: Locked after too many failures; `retryAfter` says until when",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "`TOO_MANY_ATTEMPTS`: Too many checks already in flight; try again in a moment",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Check Face ID; returns the passkey vault key backup and a one-time recovery token",
-        "tags": [
-          "Recovery"
-        ]
-      }
-    },
-    "/api/v1/recovery/complete": {
-      "post": {
-        "operationId": "RecoveryController_complete",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RecoveryCompleteDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecoveryCompletedDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`KDF_PARAMS`: Argon2id settings below the agreed minimum",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "`RECOVERY_EXPIRED`: Recovery request expired or not valid",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`BUSY`: Sign-in is overloaded; `retryAfterSeconds`",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Set the new master password after recovery; ends all sessions",
-        "tags": [
-          "Recovery"
-        ]
-      }
-    },
-    "/api/v1/recovery/device/start": {
-      "post": {
-        "operationId": "RecoveryController_deviceStart",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EmailDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "US-23: lost my device but know my password. Emails a 15-minute link",
-        "tags": [
-          "Recovery"
-        ]
-      }
-    },
-    "/api/v1/recovery/device/verify": {
-      "post": {
-        "operationId": "RecoveryController_deviceVerify",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DeviceRecoveryVerifyDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/NextStepDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`LINK_INVALID`: Emailed link is wrong or already used",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`INVALID_CREDENTIALS`: Wrong password (never says whether the email exists)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "`LINK_EXPIRED`: Emailed link has expired",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "423": {
-            "description": "`ACCOUNT_LOCKED`: Locked after too many failures; `retryAfter` says until when",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "`TOO_MANY_ATTEMPTS`: Too many checks already in flight; try again in a moment",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`BUSY`: Sign-in is overloaded; `retryAfterSeconds`",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "US-23: emailed link + master password proof. Returns an enrolment session to register the new device",
-        "tags": [
-          "Recovery"
-        ]
-      }
-    },
     "/api/v1/admin/users": {
       "get": {
         "operationId": "AdminController_list",
@@ -2933,7 +2331,7 @@
             "gh_session": []
           }
         ],
-        "summary": "Staff details: devices, sessions, lockout",
+        "summary": "Staff details: sessions, lockout",
         "tags": [
           "Admin"
         ]
@@ -3001,7 +2399,7 @@
             }
           },
           "403": {
-            "description": "`SELF_CHANGE`: Admins cannot disable or re-role themselves\n\n`STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry",
+            "description": "`SELF_CHANGE`: Admins cannot disable or re-role themselves\n\n`STEP_UP_REQUIRED`: Do an emailed-code check (POST /account/step-up/send, then /verify) and retry",
             "content": {
               "application/json": {
                 "schema": {
@@ -3076,7 +2474,7 @@
             }
           },
           "403": {
-            "description": "`STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry",
+            "description": "`STEP_UP_REQUIRED`: Do an emailed-code check (POST /account/step-up/send, then /verify) and retry",
             "content": {
               "application/json": {
                 "schema": {
@@ -3151,7 +2549,7 @@
             }
           },
           "403": {
-            "description": "`STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry",
+            "description": "`STEP_UP_REQUIRED`: Do an emailed-code check (POST /account/step-up/send, then /verify) and retry",
             "content": {
               "application/json": {
                 "schema": {
@@ -3435,7 +2833,7 @@
             }
           },
           "403": {
-            "description": "`STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry",
+            "description": "`STEP_UP_REQUIRED`: Do an emailed-code check (POST /account/step-up/send, then /verify) and retry",
             "content": {
               "application/json": {
                 "schema": {
@@ -3450,7 +2848,7 @@
             "gh_session": []
           }
         ],
-        "summary": "US-30: change rules. Needs Face ID in the last 5 minutes; every change is logged",
+        "summary": "US-30: change rules. Needs an emailed-code check in the last 5 minutes; every change is logged",
         "tags": [
           "Admin"
         ]
@@ -3575,7 +2973,7 @@
             }
           },
           "403": {
-            "description": "`SELF_APPROVAL`: Admins cannot decide their own recovery\n\n`STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry",
+            "description": "`SELF_APPROVAL`: Admins cannot decide their own recovery\n\n`STEP_UP_REQUIRED`: Do an emailed-code check (POST /account/step-up/send, then /verify) and retry",
             "content": {
               "application/json": {
                 "schema": {
@@ -3630,7 +3028,7 @@
             "gh_session": []
           }
         ],
-        "summary": "Approve a full recovery. Needs Face ID in the last 5 minutes; not for your own account",
+        "summary": "Approve a full recovery. Needs an emailed-code check in the last 5 minutes; not for your own account",
         "tags": [
           "Admin"
         ]
@@ -3690,7 +3088,7 @@
             }
           },
           "403": {
-            "description": "`SELF_APPROVAL`: Admins cannot decide their own recovery\n\n`STEP_UP_REQUIRED`: Do a Face ID check (POST /account/step-up/*) and retry",
+            "description": "`SELF_APPROVAL`: Admins cannot decide their own recovery\n\n`STEP_UP_REQUIRED`: Do an emailed-code check (POST /account/step-up/send, then /verify) and retry",
             "content": {
               "application/json": {
                 "schema": {
@@ -3735,7 +3133,7 @@
             "gh_session": []
           }
         ],
-        "summary": "Reject a full recovery. Needs Face ID in the last 5 minutes",
+        "summary": "Reject a full recovery. Needs an emailed-code check in the last 5 minutes",
         "tags": [
           "Admin"
         ]
@@ -3897,7 +3295,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/NextStepDto"
+                  "$ref": "#/components/schemas/RecoveryCompletedDto"
                 }
               }
             }
@@ -3933,7 +3331,7 @@
             }
           }
         },
-        "summary": "US-24: set the new master password. Old devices are removed; returns an enrolment session to add Face ID",
+        "summary": "US-24: set the new master password. Every session ends; sign in again with the new password and an emailed code",
         "tags": [
           "Recovery"
         ]
@@ -4020,10 +3418,6 @@
           "kdfDefaults": {
             "$ref": "#/components/schemas/KdfParamsOut"
           },
-          "rpId": {
-            "type": "string",
-            "example": "localhost"
-          },
           "recoveryPublicKey": {
             "type": "object",
             "nullable": true,
@@ -4049,7 +3443,6 @@
         "required": [
           "allowedEmailDomains",
           "kdfDefaults",
-          "rpId",
           "idleTimeoutMinutes",
           "clipboardClearSeconds",
           "minPasswordLength",
@@ -4220,155 +3613,46 @@
           "token"
         ]
       },
-      "NextStepDto": {
-        "type": "object",
-        "properties": {
-          "csrfToken": {
-            "type": "string",
-            "description": "Send back in the x-csrf-token header on every changing request"
-          },
-          "next": {
-            "type": "string",
-            "example": "passkey",
-            "description": "What the browser does next: 'passkey' | 'register_passkey'"
-          }
-        },
-        "required": [
-          "csrfToken",
-          "next"
-        ]
-      },
-      "PasskeyDto": {
+      "UserBriefDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string"
           },
-          "deviceName": {
-            "type": "string",
-            "example": "Ama's iPhone"
-          },
-          "createdAt": {
-            "format": "date-time",
+          "email": {
             "type": "string"
           },
-          "lastUsedAt": {
-            "type": "object",
-            "nullable": true
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "staff",
+              "admin"
+            ]
           }
         },
         "required": [
           "id",
-          "deviceName",
-          "createdAt"
+          "email",
+          "name"
         ]
       },
-      "PasskeyRegisterOptionsDto": {
-        "type": "object",
-        "properties": {
-          "deviceName": {
-            "type": "string",
-            "example": "Ama's iPhone"
-          }
-        },
-        "required": [
-          "deviceName"
-        ]
-      },
-      "WebAuthnOptionsDto": {
-        "type": "object",
-        "properties": {
-          "challenge": {
-            "type": "string",
-            "description": "base64url challenge, single use, 5 minutes"
-          },
-          "rpId": {
-            "type": "string",
-            "example": "localhost"
-          },
-          "timeout": {
-            "type": "number",
-            "example": 60000
-          },
-          "userVerification": {
-            "type": "string",
-            "example": "required"
-          },
-          "allowCredentials": {
-            "description": "Sign-in/step-up: your passkeys (with \"hybrid\" for the QR code). Recovery: empty (discoverable)",
-            "type": "array",
-            "items": {
-              "type": "object"
-            }
-          },
-          "rp": {
-            "type": "object",
-            "description": "Registration only: rp, user, pubKeyCredParams, excludeCredentials, authenticatorSelection, extensions.prf"
-          }
-        },
-        "required": [
-          "challenge"
-        ]
-      },
-      "PasskeyRegisterVerifyDto": {
-        "type": "object",
-        "properties": {
-          "response": {
-            "type": "object",
-            "description": "PublicKeyCredential JSON from @simplewebauthn/browser"
-          },
-          "deviceName": {
-            "type": "string",
-            "example": "Ama's iPhone"
-          },
-          "wrappedKeyPasskey": {
-            "type": "string",
-            "description": "Vault key encrypted with the key from this passkey (PRF), for Face ID recovery"
-          }
-        },
-        "required": [
-          "response",
-          "deviceName",
-          "wrappedKeyPasskey"
-        ]
-      },
-      "PasskeyRegisteredDto": {
+      "SignupCompletedDto": {
         "type": "object",
         "properties": {
           "csrfToken": {
             "type": "string",
             "description": "Send back in the x-csrf-token header on every changing request"
           },
-          "passkey": {
-            "$ref": "#/components/schemas/PasskeyDto"
+          "user": {
+            "$ref": "#/components/schemas/UserBriefDto"
           }
         },
         "required": [
           "csrfToken",
-          "passkey"
-        ]
-      },
-      "PasskeyRenameDto": {
-        "type": "object",
-        "properties": {
-          "deviceName": {
-            "type": "string",
-            "example": "Ama's MacBook"
-          }
-        },
-        "required": [
-          "deviceName"
-        ]
-      },
-      "RemovedDeviceDto": {
-        "type": "object",
-        "properties": {
-          "removed": {
-            "$ref": "#/components/schemas/PasskeyDto"
-          }
-        },
-        "required": [
-          "removed"
+          "user"
         ]
       },
       "EmailDto": {
@@ -4415,42 +3699,76 @@
           "authProof"
         ]
       },
-      "WebAuthnResponseDto": {
+      "PasswordOkDto": {
         "type": "object",
         "properties": {
-          "response": {
-            "type": "object",
-            "description": "PublicKeyCredential JSON from @simplewebauthn/browser"
+          "csrfToken": {
+            "type": "string",
+            "description": "Send back in the x-csrf-token header on every changing request"
+          },
+          "next": {
+            "type": "string",
+            "example": "code",
+            "description": "Next step: send the emailed code to POST /auth/code"
+          },
+          "sentTo": {
+            "type": "string",
+            "example": "k***@thebridge.com",
+            "description": "Where the code went, partly hidden"
+          },
+          "expiresInMinutes": {
+            "type": "number",
+            "example": 10
+          },
+          "resendAfterSeconds": {
+            "type": "number",
+            "example": 30,
+            "description": "Wait this long before POST /auth/code/resend"
           }
         },
         "required": [
-          "response"
+          "csrfToken",
+          "next",
+          "sentTo",
+          "expiresInMinutes",
+          "resendAfterSeconds"
         ]
       },
-      "UserBriefDto": {
+      "OtpSentDto": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
-          },
-          "email": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "role": {
+          "sentTo": {
             "type": "string",
-            "enum": [
-              "staff",
-              "admin"
-            ]
+            "example": "k***@thebridge.com",
+            "description": "Where the code went, partly hidden"
+          },
+          "expiresInMinutes": {
+            "type": "number",
+            "example": 10
+          },
+          "resendAfterSeconds": {
+            "type": "number",
+            "example": 30,
+            "description": "Wait this long before asking for another code"
           }
         },
         "required": [
-          "id",
-          "email",
-          "name"
+          "sentTo",
+          "expiresInMinutes",
+          "resendAfterSeconds"
+        ]
+      },
+      "OtpCodeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "042917",
+            "description": "6 digits, as emailed"
+          }
+        },
+        "required": [
+          "code"
         ]
       },
       "VaultUnlockDto": {
@@ -4504,9 +3822,9 @@
             "type": "string",
             "enum": [
               "partial",
-              "enrol",
               "full"
-            ]
+            ],
+            "description": "partial: waiting for the emailed code"
           },
           "expiresAt": {
             "format": "date-time",
@@ -4723,12 +4041,6 @@
           "lastLoginAt": {
             "type": "object",
             "nullable": true
-          },
-          "devices": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PasskeyDto"
-            }
           }
         },
         "required": [
@@ -4736,8 +4048,7 @@
           "email",
           "name",
           "needsCompanyCopy",
-          "createdAt",
-          "devices"
+          "createdAt"
         ]
       },
       "StepUpDto": {
@@ -4918,98 +4229,6 @@
           "items"
         ]
       },
-      "RecoveryVerifiedDto": {
-        "type": "object",
-        "properties": {
-          "recoveryToken": {
-            "type": "string",
-            "description": "One-time token for /recovery/complete (10 minutes)"
-          },
-          "expiresInMinutes": {
-            "type": "number"
-          },
-          "email": {
-            "type": "string"
-          },
-          "wrappedKeyPasskey": {
-            "type": "string",
-            "description": "This passkey's backup of the vault key; open it with the passkey's PRF key"
-          },
-          "kdfParams": {
-            "$ref": "#/components/schemas/KdfParamsOut"
-          }
-        },
-        "required": [
-          "recoveryToken",
-          "expiresInMinutes",
-          "email",
-          "wrappedKeyPasskey",
-          "kdfParams"
-        ]
-      },
-      "RecoveryCompleteDto": {
-        "type": "object",
-        "properties": {
-          "salt": {
-            "type": "string",
-            "description": "base64, 16+ random bytes for Argon2id"
-          },
-          "kdfParams": {
-            "$ref": "#/components/schemas/KdfParamsDto"
-          },
-          "authProof": {
-            "type": "string",
-            "description": "base64 of the 32-byte proof derived from the master password"
-          },
-          "wrappedKeyPw": {
-            "type": "string",
-            "description": "Vault key encrypted with the password-derived key"
-          },
-          "recoveryToken": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "salt",
-          "kdfParams",
-          "authProof",
-          "wrappedKeyPw",
-          "recoveryToken"
-        ]
-      },
-      "RecoveryCompletedDto": {
-        "type": "object",
-        "properties": {
-          "ok": {
-            "type": "boolean",
-            "example": true
-          },
-          "next": {
-            "type": "string",
-            "example": "sign_in"
-          }
-        },
-        "required": [
-          "ok",
-          "next"
-        ]
-      },
-      "DeviceRecoveryVerifyDto": {
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": "string",
-            "description": "Token from the emailed link"
-          },
-          "authProof": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "token",
-          "authProof"
-        ]
-      },
       "AdminUserDto": {
         "type": "object",
         "properties": {
@@ -5047,10 +4266,6 @@
           "failedAttempts": {
             "type": "number"
           },
-          "devices": {
-            "type": "number",
-            "description": "Number of registered devices"
-          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -5071,7 +4286,6 @@
           "status",
           "active",
           "failedAttempts",
-          "devices",
           "createdAt",
           "activeSessions"
         ]
@@ -5431,6 +4645,53 @@
           "status",
           "kdfParams",
           "expiresAt"
+        ]
+      },
+      "RecoveryCompleteDto": {
+        "type": "object",
+        "properties": {
+          "salt": {
+            "type": "string",
+            "description": "base64, 16+ random bytes for Argon2id"
+          },
+          "kdfParams": {
+            "$ref": "#/components/schemas/KdfParamsDto"
+          },
+          "authProof": {
+            "type": "string",
+            "description": "base64 of the 32-byte proof derived from the master password"
+          },
+          "wrappedKeyPw": {
+            "type": "string",
+            "description": "Vault key encrypted with the password-derived key"
+          },
+          "recoveryToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "salt",
+          "kdfParams",
+          "authProof",
+          "wrappedKeyPw",
+          "recoveryToken"
+        ]
+      },
+      "RecoveryCompletedDto": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "example": true
+          },
+          "next": {
+            "type": "string",
+            "example": "sign_in"
+          }
+        },
+        "required": [
+          "ok",
+          "next"
         ]
       }
     }

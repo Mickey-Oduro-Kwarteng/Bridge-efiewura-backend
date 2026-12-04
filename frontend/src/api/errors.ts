@@ -8,8 +8,12 @@ export const API_ERROR_CODES = [
   'ACCOUNT_LOCKED', // `retryAfter` (ISO date)
   'TOO_MANY_ATTEMPTS',
   'BUSY', // `retryAfterSeconds`
-  'PASSKEY_FAILED',
   'STEP_UP_REQUIRED',
+  // emailed codes (sign-in step 2 and step-up)
+  'OTP_INVALID', // `triesLeft`
+  'OTP_EXPIRED', // 410: expired, replaced or used: ask for a new one
+  'OTP_COOLDOWN', // `retryAfterSeconds`
+  'OTP_LIMIT', // too many codes sent: start again later
   'NOT_SIGNED_IN',
   'SESSION_STAGE',
   'CSRF',
@@ -23,15 +27,11 @@ export const API_ERROR_CODES = [
   'KDF_PARAMS',
   'BAD_PROOF',
   'COMPANY_COPY_REQUIRED',
-  // devices
-  'PASSKEY_EXISTS',
-  'LAST_DEVICE',
   // vault
   'NOT_FOUND',
   'VAULT_CONFLICT', // `current` holds the latest version of the item
   'VAULT_FULL', // `maxItems`, `maxBytes`
   // recovery
-  'RECOVERY_FAILED',
   'RECOVERY_EXPIRED',
   'NOT_APPROVED',
   'BAD_PUBLIC_KEY',
@@ -106,6 +106,18 @@ export class ApiError extends Error {
   get retryAfter(): Date | null {
     const v = this.data.retryAfter
     return typeof v === 'string' ? new Date(v) : null
+  }
+
+  /** For OTP_COOLDOWN and BUSY: seconds to wait. */
+  get retryAfterSeconds(): number | null {
+    const v = this.data.retryAfterSeconds
+    return typeof v === 'number' ? v : null
+  }
+
+  /** For OTP_INVALID: wrong tries left before the code stops working. */
+  get triesLeft(): number | null {
+    const v = this.data.triesLeft
+    return typeof v === 'number' ? v : null
   }
 }
 
