@@ -16,8 +16,8 @@ export function reasonText(reason: SignInReason, idleMinutes: number): string | 
       return 'You were signed out, either from another device or because your session ended.'
     case 'password-changed':
       return 'Your master password was changed. Sign in with the new one.'
-    case 'unfinished-setup':
-      return 'Setting up wasn’t finished, so you were signed out. Start again from the email link or sign in.'
+    case 'unfinished-sign-in':
+      return 'Signing in wasn’t finished, so it was cancelled. Start again.'
     default:
       return null
   }
@@ -32,6 +32,18 @@ export function signInError(e: unknown): string {
   return errorMessage(e)
 }
 
-/** The half-finished sign-in ran out (it lasts 5 minutes): start from the password again. */
-export const signInExpired = (e: unknown) =>
-  isApiError(e, 'NOT_SIGNED_IN') || isApiError(e, 'SESSION_STAGE')
+/**
+ * The half-finished sign-in can't go on: it ran out (10 minutes), too many codes were sent, or
+ * wrong codes locked the account (which ends the session). Start from the password again.
+ */
+export const mustRestart = (e: unknown) =>
+  isApiError(e, 'NOT_SIGNED_IN') ||
+  isApiError(e, 'SESSION_STAGE') ||
+  isApiError(e, 'OTP_LIMIT') ||
+  isApiError(e, 'ACCOUNT_LOCKED')
+
+export function restartText(e: unknown): string {
+  if (isApiError(e, 'NOT_SIGNED_IN') || isApiError(e, 'SESSION_STAGE'))
+    return 'That took too long, so sign-in was cancelled. Start again.'
+  return signInError(e)
+}
