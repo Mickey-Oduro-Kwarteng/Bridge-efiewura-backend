@@ -1,7 +1,7 @@
-/** The settings-style rows on a staff member's page: status, role, devices, sessions. */
+/** The settings-style rows on a staff member's page: status, role, sessions. */
 import { useState } from 'react'
 import { KeyRound, Monitor, ShieldCheck } from 'lucide-react'
-import type { AdminUserWithDevices, Role } from '@/api/types'
+import type { AdminUser, Role } from '@/api/types'
 import { act } from '@/features/admin/act'
 import { setStaffRole } from '@/flows/admin'
 import { SettingsLine, SettingsRow } from '@/layouts/app/SettingsRow'
@@ -9,21 +9,21 @@ import { relativeTime } from '@/lib/time'
 import { ConfirmDialog, Segmented } from '@/ui'
 
 type Props = {
-  user: AdminUserWithDevices
+  user: AdminUser
   isMe: boolean
   recoveryPending: boolean
   onChanged(): void
 }
 
 function statusLine(
-  u: AdminUserWithDevices,
+  u: AdminUser,
   recoveryPending: boolean,
 ): { text: string; color: string; help: string } {
   if (recoveryPending)
     return {
-      text: 'Waiting for a full recovery',
+      text: 'Waiting for a recovery',
       color: 'var(--color-brand)',
-      help: 'They lost their password and every device. Decide in Recoveries.',
+      help: 'They forgot their master password. Decide in Recoveries.',
     }
   if (u.status === 'disabled')
     return {
@@ -35,7 +35,7 @@ function statusLine(
     return {
       text: `Locked until ${new Date(u.lockedUntil as string).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`,
       color: 'var(--color-warn)',
-      help: 'Locked after too many wrong passwords. It unlocks by itself, or you can unlock now.',
+      help: 'Locked after too many wrong passwords or codes. It unlocks by itself, or you can unlock now.',
     }
   return { text: 'Active', color: 'var(--color-ok)', help: 'They can sign in as usual.' }
 }
@@ -64,9 +64,7 @@ export function StaffSections({ user, isMe, recoveryPending, onChanged }: Props)
         <SettingsLine
           icon={<ShieldCheck />}
           title={<span style={{ color: status.color }}>{status.text}</span>}
-          detail={
-            user.failedAttempts ? `${user.failedAttempts} wrong passwords in a row` : undefined
-          }
+          detail={user.failedAttempts ? `${user.failedAttempts} failed tries in a row` : undefined}
         />
         <SettingsLine
           icon={<KeyRound />}
@@ -91,25 +89,6 @@ export function StaffSections({ user, isMe, recoveryPending, onChanged }: Props)
         {isMe && (
           <p className="text-muted mt-2 text-[12.5px]">
             You can't change your own role. Ask another admin.
-          </p>
-        )}
-      </SettingsRow>
-      <SettingsRow
-        title="Devices"
-        description={`Where ${first} can confirm it's them. You can't add or remove them.`}
-      >
-        {user.devices.length ? (
-          user.devices.map((d) => (
-            <SettingsLine
-              key={d.id}
-              icon={<KeyRound />}
-              title={d.deviceName}
-              detail={`Added ${relativeTime(d.createdAt)} · ${d.lastUsedAt ? `used ${relativeTime(d.lastUsedAt as string)}` : 'not used yet'}`}
-            />
-          ))
-        ) : (
-          <p className="text-muted text-sm">
-            None. They'll set one up when they next sign in or recover.
           </p>
         )}
       </SettingsRow>

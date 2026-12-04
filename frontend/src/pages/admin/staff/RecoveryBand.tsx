@@ -1,4 +1,4 @@
-/** A full recovery waiting for approval: a blue band across the page, not a card. */
+/** A recovery waiting for approval: a blue band across the page, not a card. */
 import { LifeBuoy } from 'lucide-react'
 import type { AdminRecovery } from '@/api/types'
 import { LogoBars } from '@/brand'
@@ -20,11 +20,10 @@ export function RecoveryBand({ recovery, more }: { recovery: AdminRecovery; more
         <LifeBuoy className="size-[18px]" />
       </span>
       <div className="relative min-w-0 flex-[1_1_calc(100%-60px)] md:flex-1">
-        <b className="text-[15px]">{recovery.name} needs a full recovery</b>
+        <b className="text-[15px]">{recovery.name} is waiting for a recovery</b>
         <p className="mt-[3px] text-[13.5px] opacity-82">
-          They lost their password and every device. Check with them in person or by phone first.
-          Expires {relativeTime(recovery.expiresAt)}.
-          {more > 0 && ` ${more} more waiting in Recoveries.`}
+          They forgot their master password. Check with them in person or by phone first. Expires{' '}
+          {relativeTime(recovery.expiresAt)}.{more > 0 && ` ${more} more waiting in Recoveries.`}
         </p>
       </div>
       <RecoveryDecision

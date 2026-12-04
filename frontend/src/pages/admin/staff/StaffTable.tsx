@@ -22,7 +22,7 @@ export function StaffTable({ rows, pendingIds }: Props) {
             <th className="py-2.5 pr-3 pl-8 font-semibold">Person</th>
             <th className="px-3 font-semibold">Role</th>
             <th className="px-3 font-semibold">Status</th>
-            <th className="px-3 font-semibold">Devices</th>
+            <th className="px-3 font-semibold">Sessions</th>
             <th className="px-3 pr-6 font-semibold">Last sign-in</th>
           </tr>
         </thead>
@@ -48,7 +48,7 @@ export function StaffTable({ rows, pendingIds }: Props) {
               <td className={cell}>
                 <StaffStatusChip user={u} recoveryPending={pendingIds.has(u.id)} />
               </td>
-              <td className={cell}>{u.devices}</td>
+              <td className={cell}>{u.activeSessions}</td>
               <td className={`${cell} pr-6`}>
                 <small className="text-muted text-[12.5px]">{last(u)}</small>
               </td>
