@@ -1,6 +1,6 @@
 /**
- * /signup/confirm?token=… (from the email), step 2 of 3: create the master password.
- * The vault key is made here, in the browser; then Face ID is set up on this device.
+ * /signup/confirm?token=… (from the email), step 2 of 2: create the master password.
+ * The vault key is made here, in the browser. Then they're signed in, straight to the vault.
  */
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
@@ -39,7 +39,7 @@ export default function ConfirmPage() {
   const create = useAction(async (password: string) => {
     if (load.state !== 'ready') return
     await createAccount(token, load.info, password)
-    navigate(paths.setupDevice, { replace: true })
+    navigate(paths.vault, { replace: true })
   })
 
   if (!token) return <LinkProblem error={null} />
@@ -52,7 +52,7 @@ export default function ConfirmPage() {
   const first = info.name.split(/\s+/)[0]
   return (
     <AuthPanel
-      step={{ current: 2, total: 3, label: 'Master password' }}
+      step={{ current: 2, total: 2, label: 'Master password' }}
       title={`Hi ${first}, create your master password`}
       lead="This one password opens your vault. A phrase of random words is easiest to remember and hardest to guess."
       footer={
@@ -66,7 +66,7 @@ export default function ConfirmPage() {
     >
       <NewPasswordForm
         who={{ name: info.name, email: info.email }}
-        submitLabel={create.busy ? 'Securing your vault…' : 'Continue to Face ID'}
+        submitLabel={create.busy ? 'Securing your vault…' : 'Create my vault'}
         onSubmit={create.run}
         busy={create.busy}
         error={create.error}
