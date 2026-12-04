@@ -3,14 +3,13 @@ import { lazy, Suspense } from 'react'
 import { createBrowserRouter, type RouteObject } from 'react-router'
 import { AuthLayout } from '@/layouts'
 import NotFoundPage from '@/pages/errors/NotFoundPage'
-import UnsupportedPage from '@/pages/errors/UnsupportedPage'
 import { LoadingState } from '@/ui'
-import { HomeRedirect, PasskeyGate } from '../guards'
+import { HomeRedirect } from '../guards'
 import { paths } from '../paths'
 import { appRoutes } from './app'
 import { notMeRoute, publicRoutes } from './public'
 
-// Development only: the building-block gallery, and a preview of the "unsupported browser" page.
+// Development only: the building-block gallery.
 const UiGallery = import.meta.env.DEV ? lazy(() => import('@/pages/dev/UiGallery')) : null
 const devRoutes: RouteObject[] = UiGallery
   ? [
@@ -22,22 +21,13 @@ const devRoutes: RouteObject[] = UiGallery
           </Suspense>
         ),
       },
-      {
-        path: '/dev/unsupported',
-        element: (
-          <AuthLayout>
-            <UnsupportedPage />
-          </AuthLayout>
-        ),
-      },
     ]
   : []
 
 export const router = createBrowserRouter([
-  {
-    element: <PasskeyGate />,
-    children: [{ path: paths.root, element: <HomeRedirect /> }, ...publicRoutes, ...appRoutes],
-  },
+  { path: paths.root, element: <HomeRedirect /> },
+  ...publicRoutes,
+  ...appRoutes,
   notMeRoute,
   ...devRoutes,
   { element: <AuthLayout />, children: [{ path: '*', element: <NotFoundPage /> }] },
