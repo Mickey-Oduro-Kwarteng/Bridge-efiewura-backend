@@ -1,5 +1,6 @@
 /**
- * /security/not-me?token=… from every security email (new device, password changed, recovery).
+ * /security/not-me?token=… from every security email and sign-in code email (password changed,
+ * recovery, a code you didn't ask for).
  * One press signs the account out everywhere and tells IT. Works whether or not this browser is
  * signed in, so it isn't behind the "already signed in" redirect.
  */
@@ -15,7 +16,7 @@ import { BigIcon, Button, buttonClass, Notice } from '@/ui'
 
 const NEXT = [
   'Sign in and change your master password',
-  "Check your devices and remove any you don't know",
+  'Tell IT about any sign-in codes you didn’t ask for',
   'Answer IT when they get in touch',
 ]
 
