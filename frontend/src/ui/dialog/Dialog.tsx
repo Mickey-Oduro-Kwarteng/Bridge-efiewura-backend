@@ -53,7 +53,9 @@ export function Dialog({
         if (e.target === e.currentTarget) onClose?.() // the backdrop
       }}
       className={cn(
-        'text-ink m-auto w-[min(420px,calc(100%-40px))] max-w-none overflow-visible bg-transparent p-0',
+        // text-ink and whitespace-normal: a <dialog> still inherits from wherever it sits (the
+        // sidebar is white, no-wrap text), even though it shows on top of the page.
+        'text-ink m-auto w-[min(420px,calc(100%-40px))] max-w-none overflow-visible bg-transparent p-0 whitespace-normal',
         'open:backdrop:animate-fade backdrop:bg-[rgb(4_6_26/0.45)]',
       )}
     >
