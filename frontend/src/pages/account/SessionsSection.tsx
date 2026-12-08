@@ -7,6 +7,7 @@ import { SettingsLine, SettingsRow } from '@/layouts/app/SettingsRow'
 import { errorMessage } from '@/lib/error-message'
 import { relativeTime } from '@/lib/time'
 import { describeUserAgent } from '@/lib/user-agent'
+import { SignOutDialog } from '@/features/sign-out/SignOutDialog'
 import { signOutEverywhere } from '@/session/session'
 import { Button, Chip, ConfirmDialog, ErrorState, Spinner, toast } from '@/ui'
 
@@ -14,6 +15,7 @@ export function SessionsSection() {
   const [rows, setRows] = useState<SessionRow[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [ending, setEnding] = useState<string | null>(null)
+  const [confirmThis, setConfirmThis] = useState(false)
   const [confirmAll, setConfirmAll] = useState(false)
   const [allBusy, setAllBusy] = useState(false)
 
@@ -60,7 +62,7 @@ export function SessionsSection() {
             detail={[s.ip, seen].filter(Boolean).join(' · ')}
           >
             {s.current ? (
-              <Chip tone="ok">This one</Chip>
+              <Chip tone="ok">This device</Chip>
             ) : (
               <Button variant="ghost" size="sm" loading={ending === s.id} onClick={() => end(s.id)}>
                 End
@@ -70,16 +72,29 @@ export function SessionsSection() {
         )
       })}
       {rows && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-bad! mt-2.5 -ml-3"
-          onClick={() => setConfirmAll(true)}
-        >
-          <LogOut />
-          Sign out everywhere
-        </Button>
+        <div className="mt-2.5 -ml-3 flex flex-wrap gap-1">
+          {/* Phones get a full-width button at the bottom of the page instead. */}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="max-md:hidden!"
+            onClick={() => setConfirmThis(true)}
+          >
+            <LogOut />
+            Sign out of this device
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-bad!"
+            onClick={() => setConfirmAll(true)}
+          >
+            <LogOut />
+            Sign out everywhere
+          </Button>
+        </div>
       )}
+      <SignOutDialog open={confirmThis} onCancel={() => setConfirmThis(false)} />
       <ConfirmDialog
         open={confirmAll}
         tone="danger"
