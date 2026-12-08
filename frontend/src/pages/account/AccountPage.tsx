@@ -10,6 +10,7 @@ import { paths } from '@/router/paths'
 import { useSession } from '@/session/hooks'
 import { buttonClass, ErrorState, LoadingState } from '@/ui'
 import { ActivitySection } from './ActivitySection'
+import { PhoneSignOut } from './PhoneSignOut'
 import { ProfileSection } from './ProfileSection'
 import { SessionsSection } from './SessionsSection'
 
@@ -44,6 +45,7 @@ export default function AccountPage() {
             <ActivitySection />
           </>
         )}
+        <PhoneSignOut />
       </PageBody>
     </>
   )
