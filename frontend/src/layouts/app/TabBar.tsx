@@ -1,8 +1,8 @@
 /** Phone only: the blue bottom bar with a raised round "+" (Add password) in the middle. */
 import { Link, useLocation } from 'react-router'
 import {
+  CircleUserRound,
   Plus,
-  ShieldCheck,
   Trash2,
   UsersRound,
   Vault,
@@ -49,7 +49,7 @@ export function TabBar() {
     { id: 'generator', label: 'Generate', icon: WandSparkles },
   ]
   const right: Tab[] = [
-    { id: 'account', label: 'Security', icon: ShieldCheck },
+    { id: 'account', label: 'Account', icon: CircleUserRound },
     // Admins get Admin; everyone else gets Trash in that slot.
     user?.role === 'admin'
       ? { id: 'staff', label: 'Admin', icon: UsersRound }
